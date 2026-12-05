@@ -1,0 +1,90 @@
+---
+// Where Stripe sends people after paying (?for=ga | vip | membership).
+// Kept out of search and the sitemap.
+import Base from '../layouts/Base.astro';
+import Ridges from '../components/Ridges.astro';
+import { href, showAll } from '../data/site';
+import { payments } from '../data/payments';
+
+const portal = payments.livemode || showAll ? payments.portal : null;
+
+const copy = {
+  ga: {
+    title: 'You’re in.',
+    text: 'Your ticket is confirmed and the receipt is in your inbox. We’ll email the venue details and timing before the night.',
+  },
+  vip: {
+    title: 'You’re in. VIP.',
+    text: 'Your VIP ticket is confirmed and the receipt is in your inbox. We’ll email the venue details and timing before the night.',
+  },
+  membership: {
+    title: 'Welcome to the first fifty.',
+    text: 'Your Founding Membership is active and the receipt is in your inbox. It renews once a year, and you can cancel anytime.',
+  },
+};
+---
+
+<Base title="Thank you" noindex>
+  <section class="thanks">
+    <Ridges seed={23} layers={7} />
+    <div class="wrap thanks__inner" id="thanks" data-copy={JSON.stringify(copy)}>
+      <p class="label">Payment received</p>
+      <h1 class="display" data-title>Thank you.</h1>
+      <p class="lede" data-text>Your receipt is on its way by email. Questions? Just reply to it.</p>
+      <div class="btn-row">
+        <a class="btn" href={href('/')}>Back to Desert Social</a>
+        {
+          portal && (
+            <a class="btn btn--ghost" href={portal} rel="noopener" data-portal>
+              Manage membership
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const box = document.getElementById('thanks');
+  const kind = new URLSearchParams(location.search).get('for') ?? '';
+  const copy = JSON.parse(box?.dataset.copy ?? '{}')[kind];
+  if (box && copy) {
+    box.querySelector('[data-title]')!.textContent = copy.title;
+    box.querySelector('[data-text]')!.textContent = copy.text;
+  }
+  // "Manage membership" is only for members.
+  if (kind !== 'membership') box?.querySelector('[data-portal]')?.remove();
+</script>
+
+<style>
+  .thanks {
+    position: relative;
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+  .thanks::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, var(--ink) 0%, rgba(13, 13, 12, 0.8) 45%, rgba(13, 13, 12, 0.25) 100%);
+    pointer-events: none;
+  }
+  .thanks__inner {
+    position: relative;
+    z-index: 1;
+    padding-block: 8rem 4rem;
+  }
+  .thanks .label {
+    margin-bottom: 1.75rem;
+  }
+  .thanks .lede {
+    margin-top: 1.5rem;
+    max-width: 32rem;
+  }
+  .thanks .btn-row {
+    margin-top: 2.5rem;
+  }
+</style>

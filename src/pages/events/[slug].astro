@@ -5,7 +5,7 @@ import Base from '../../layouts/Base.astro';
 import RsvpForm from '../../components/RsvpForm.astro';
 import { events, whenLine, whereLine, type EventItem } from '../../data/events';
 import { payments } from '../../data/payments';
-import { show, href } from '../../data/site';
+import { show, showAll, href } from '../../data/site';
 import { usd } from '../../data/membership';
 
 export function getStaticPaths() {
@@ -13,7 +13,8 @@ export function getStaticPaths() {
 }
 
 const { event } = Astro.props as { event: EventItem };
-const links = payments.tickets;
+// Live builds only show live links; preview builds also show test links.
+const links = payments.livemode || showAll ? payments.tickets : { ga: null, vip: null };
 const ticketsOpen = event.tiers.some((t) => links[t.id]);
 ---
 

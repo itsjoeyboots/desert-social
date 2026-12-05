@@ -40,6 +40,37 @@ The publishable key in `src/data/site.ts` is meant to be public. It can only cal
 
 **Email alerts:** each new submission emails info@desertsocialaz.com through [Resend](https://resend.com). Setup is in `supabase/alerts.sql`: store the Resend API key in Supabase Vault as `resend_api_key`, then run the file. If the key is missing or Resend is down, submissions are still saved; only the email is skipped. Alerts come from `onboarding@resend.dev` until desertsocialaz.com is verified in Resend (that needs DNS records added at GoDaddy).
 
+## Payments (Stripe)
+
+Everything is paid on Stripe's own pages: no server, no card data on this site. Receipts, refunds, the ticket buyer list, members and sponsors all live in the [Stripe dashboard](https://dashboard.stripe.com).
+
+| What | How people pay |
+| --- | --- |
+| Tickets: GA $39 (60 max), VIP $79 (15 max) | Payment Links, as Buy buttons on the event page |
+| Founding membership: $199/year (50 max) | Payment Link, emailed only to accepted applicants. Members cancel at `payments.portal` |
+| Sponsors: $250 / $500 / $1,000 / $2,500 | A Stripe invoice, emailed after you've talked |
+
+Prices include tax. Each link sells one ticket per checkout, so the caps are exact.
+
+**Create or update everything:** `STRIPE_API_KEY=rk_… node stripe/setup.mjs`. It reuses what already exists and writes the links into `src/data/payments.ts`. A test key makes test links; a live key makes live links. The live site only shows live links.
+
+**Invoice a sponsor:** `STRIPE_API_KEY=rk_… node stripe/invoice-sponsor.mjs owner@business.com "Business Name" event`. The packages are `community`, `event`, `presenting` and `founding`. Or in the dashboard: **Invoices → Create invoice**, pick the sponsor package, then **Send**. Stripe emails a pay page (card or bank), due in 14 days.
+
+**Use a restricted key** (Developers → API keys → Create restricted key) with Write on Products, Prices, Payment Links, Customers, Invoices, Customer portal and Checkout Sessions. Never commit it.
+
+**Going live:**
+1. Activate the account in Stripe (business details and bank).
+2. Run `setup.mjs` with a live restricted key, then commit `src/data/payments.ts`.
+3. Turn on email receipts: Settings → Customer emails → Successful payments.
+
+**Sales tax:** collection is off. Once Desert Social is registered for Arizona TPT:
+1. In Stripe, Tax → Settings: add the head office address.
+2. Tax → Registrations: add Arizona.
+3. Set `COLLECT_TAX = true` in `stripe/setup.mjs` and re-run it.
+4. Confirm the tax codes at the top of that file with your accountant first.
+
+Tax is taken out of the listed price, so people still pay $39 / $79 / $199.
+
 ## Deploying
 
 Every push to `main` deploys through `.github/workflows/deploy.yml`.
