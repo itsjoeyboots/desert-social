@@ -1,9 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Upcoming from '../components/Upcoming.astro';
 import Invitation from '../components/Invitation.astro';
-import { upcoming } from '../data/events';
 
 const entries = (await getCollection('experiences')).sort((a, b) => a.data.order - b.data.order);
 const experiences = await Promise.all(
@@ -20,7 +18,7 @@ const experiences = await Promise.all(
       <p class="label" data-reveal>Experiences</p>
       <h1 class="display" data-reveal style="--d:.06s">Reasons to be <em>in the same place.</em></h1>
       <p class="lede" data-reveal style="--d:.12s">
-        Five ways we spend time together. Dates go to Founders first.
+        Five ways we spend time together. Dates go to members first.
       </p>
     </div>
   </header>
@@ -42,21 +40,6 @@ const experiences = await Promise.all(
       }
     </div>
   </section>
-
-  {
-    upcoming().length > 0 && (
-      <section class="section">
-        <div class="wrap grid">
-          <p class="label col-label" data-reveal>
-            Upcoming
-          </p>
-          <div class="col-main" data-reveal>
-            <Upcoming />
-          </div>
-        </div>
-      </section>
-    )
-  }
 
   <Invitation />
 </Base>

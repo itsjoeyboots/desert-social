@@ -10,12 +10,13 @@ interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  image?: string;
 }
 
-const { title, description = site.description, noindex = false } = Astro.props;
+const { title, description = site.description, noindex = false, image = '/og.png' } = Astro.props;
 const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const ogImage = new URL(href('/og.png'), Astro.site).href;
+const ogImage = new URL(href(image), Astro.site).href;
 // Preview builds are kept out of search engines.
 const hide = noindex || Boolean(import.meta.env.PUBLIC_NOINDEX);
 

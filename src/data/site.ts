@@ -21,11 +21,18 @@ export const site = {
   },
 };
 
+// What's public. Flip `event` to true to publish the Sunset Social page, its
+// RSVP and the nav link. Preview builds (PUBLIC_SHOW_ALL=1) show everything.
+const showAll = import.meta.env.PUBLIC_SHOW_ALL === '1';
+export const show = {
+  event: showAll || false,
+};
+
 export const nav = [
-  { label: 'About', path: '/about/' },
-  { label: 'Experiences', path: '/experiences/' },
+  ...(show.event ? [{ label: 'Event', path: '/events/sunset-social/' }] : []),
   { label: 'Membership', path: '/membership/' },
   { label: 'Partners', path: '/partners/' },
+  { label: 'About', path: '/about/' },
   { label: 'Contact', path: '/contact/' },
 ];
 

@@ -4,7 +4,8 @@
 -- Safe to run again: it only creates what is missing and replaces the function.
 --
 -- What it sets up
---   • Three private tables, one per form, and a rate-limit log.
+--   • Four private tables (membership, partners, contact, event RSVPs) and a
+--     rate-limit log.
 --   • Row-level security on every table with no public policies: the public
 --     (publishable) key can't read, change or delete anything.
 --   • One function, submit_form(), which is the only thing the website may
@@ -63,6 +64,24 @@ create table if not exists public.contact_messages (
   ip_hash     text
 );
 
+create table if not exists public.event_rsvps (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  status      text not null default 'new'
+              check (status in ('new', 'invited', 'bought', 'not_coming')),
+  event       text not null,
+  full_name   text not null,
+  email       text not null,
+  phone       text,
+  party_size  integer not null check (party_size between 1 and 4),
+  vip         boolean not null default false,
+  page        text,
+  ip_hash     text
+);
+
+-- Added with the sponsor packages: which package a partner inquiry is about.
+alter table public.partner_inquiries add column if not exists package text;
+
 create table if not exists public.form_rate_limits (
   id          bigint generated always as identity primary key,
   created_at  timestamptz not null default now(),
@@ -76,10 +95,11 @@ create index if not exists form_rate_limits_ip_time on public.form_rate_limits (
 alter table public.membership_applications enable row level security;
 alter table public.partner_inquiries       enable row level security;
 alter table public.contact_messages        enable row level security;
+alter table public.event_rsvps             enable row level security;
 alter table public.form_rate_limits        enable row level security;
 
 revoke all on public.membership_applications, public.partner_inquiries,
-              public.contact_messages, public.form_rate_limits
+              public.contact_messages, public.event_rsvps, public.form_rate_limits
   from anon, authenticated;
 
 -- ── The one door in ────────────────────────────────────────────────────
@@ -112,8 +132,13 @@ declare
   allowed_types     text[] := array['Venue', 'Automotive business', 'Local business', 'Brand',
                                     'Sponsor', 'Individual', 'Something else'];
   allowed_topics    text[] := array['General question', 'Membership', 'Press', 'Something else'];
+  allowed_packages  text[] := array['Community Sponsor – $250', 'Event Sponsor – $500',
+                                    'Presenting Sponsor – $1,000', 'Founding Sponsor – $2,500',
+                                    'Not sure yet', 'Not a sponsorship'];
+  allowed_events    text[] := array['sunset-social'];
+  v_party     integer;
 begin
-  if form_name not in ('membership', 'partner', 'contact') or jsonb_typeof(payload) is distinct from 'object' then
+  if form_name not in ('membership', 'partner', 'contact', 'rsvp') or jsonb_typeof(payload) is distinct from 'object' then
     return jsonb_build_object('ok', false, 'error', 'bad_request');
   end if;
 
@@ -207,6 +232,10 @@ begin
       errors := errors || jsonb_build_object('partner_type', 'Choose an option.');
     end if;
 
+    if coalesce(payload->>'package', '') <> '' and not (payload->>'package' = any (allowed_packages)) then
+      errors := errors || jsonb_build_object('package', 'Choose an option.');
+    end if;
+
     if length(coalesce(payload->>'link', '')) > 200 then
       errors := errors || jsonb_build_object('link', 'Keep this under 200 characters.');
     end if;
@@ -223,11 +252,36 @@ begin
     end if;
 
     insert into public.partner_inquiries
-      (full_name, business, email, phone, partner_type, link, message, page, ip_hash)
+      (full_name, business, email, phone, partner_type, package, link, message, page, ip_hash)
     values
       (v_name, btrim(payload->>'business'), v_email, nullif(v_phone, ''), payload->>'partner_type',
+       nullif(payload->>'package', ''),
        nullif(btrim(coalesce(payload->>'link', '')), ''), v_message,
        left(submit_form.page, 200), v_ip_hash);
+
+  elsif form_name = 'rsvp' then
+    if not (coalesce(payload->>'event', '') = any (allowed_events)) then
+      return jsonb_build_object('ok', false, 'error', 'bad_request');
+    end if;
+
+    if v_phone <> '' and (length(v_phone) > 30 or length(regexp_replace(v_phone, '\D', '', 'g')) < 7) then
+      errors := errors || jsonb_build_object('phone', 'Add a full phone number.');
+    end if;
+
+    if coalesce(payload->>'party_size', '') !~ '^[1-4]$' then
+      errors := errors || jsonb_build_object('party_size', 'Choose an option.');
+    else
+      v_party := (payload->>'party_size')::integer;
+    end if;
+
+    if errors <> '{}'::jsonb then
+      return jsonb_build_object('ok', false, 'error', 'invalid', 'fields', errors);
+    end if;
+
+    insert into public.event_rsvps (event, full_name, email, phone, party_size, vip, page, ip_hash)
+    values (payload->>'event', v_name, v_email, nullif(v_phone, ''), v_party,
+            coalesce(payload->'vip' @> '["yes"]'::jsonb, false),
+            left(submit_form.page, 200), v_ip_hash);
 
   else -- contact
     if not (coalesce(payload->>'topic', '') = any (allowed_topics)) then

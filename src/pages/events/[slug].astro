@@ -1,0 +1,268 @@
+---
+// One page per event in src/data/events.ts. Not built at all until
+// show.event is true (src/data/site.ts), so nothing leaks before launch.
+import Base from '../../layouts/Base.astro';
+import RsvpForm from '../../components/RsvpForm.astro';
+import { events, whenLine, whereLine, type EventItem } from '../../data/events';
+import { payments } from '../../data/payments';
+import { show, href } from '../../data/site';
+import { usd } from '../../data/membership';
+
+export function getStaticPaths() {
+  return show.event ? events.map((event) => ({ params: { slug: event.slug }, props: { event } })) : [];
+}
+
+const { event } = Astro.props as { event: EventItem };
+const links = payments.tickets;
+const ticketsOpen = event.tiers.some((t) => links[t.id]);
+---
+
+<Base
+  title={event.title}
+  description={`${event.title} by Desert Social: ${event.positioning} ${whereLine(event)}. Join the RSVP list for first access to tickets.`}
+  image="/art/og-sunset-social.png"
+>
+  <section class="ev-hero">
+    <picture class="ev-hero__art" aria-hidden="true">
+      <source srcset={href('/art/sunset-1600.webp')} media="(min-width: 50rem)" type="image/webp" />
+      <img src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" fetchpriority="high" />
+    </picture>
+    <div class="wrap ev-hero__inner">
+      <p class="label" data-reveal>{event.kind}</p>
+      <h1 class="hero-title" data-reveal style="--d:.06s">{event.title}</h1>
+      <p class="lede" data-reveal style="--d:.12s">{event.positioning}</p>
+      <dl class="ev-facts" data-reveal style="--d:.18s">
+        <div><dt class="label">When</dt><dd>{whenLine(event)}</dd></div>
+        <div><dt class="label">Where</dt><dd>{whereLine(event)}</dd></div>
+        <div><dt class="label">Tickets</dt><dd>From {usd(Math.min(...event.tiers.map((t) => t.price)))}</dd></div>
+      </dl>
+      <div class="btn-row" data-reveal style="--d:.22s">
+        {
+          ticketsOpen ? (
+            <a class="btn" href="#tickets">Get tickets</a>
+          ) : (
+            <a class="btn" href="#rsvp">Join the RSVP list</a>
+          )
+        }
+        <a class="arrow-link" href="#tickets">What’s included</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="tickets">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Tickets</p>
+      <div class="col-main">
+        <p class="lede ev-summary" data-reveal>{event.summary}</p>
+        <div class="tiers">
+          {
+            event.tiers.map((tier) => (
+              <article class:list={['tier', { 'tier--vip': tier.id === 'vip' }]} data-reveal>
+                <header class="tier__head">
+                  <h2 class="tier__name">{tier.name}</h2>
+                  <p class="tier__price">{usd(tier.price)}</p>
+                </header>
+                <ul class="tier__list">
+                  {tier.includes.map((item) => (
+                    <li>{item}</li>
+                  ))}
+                </ul>
+                {links[tier.id] ? (
+                  <a class="btn" href={links[tier.id]!} rel="noopener">
+                    Buy {tier.id === 'vip' ? 'VIP' : 'a ticket'}
+                  </a>
+                ) : (
+                  <p class="small tier__soon">Tickets open once the date is set. RSVP below to hear first.</p>
+                )}
+              </article>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>The evening</p>
+      <div class="col-main">
+        <ol class="rows schedule" data-reveal>
+          {
+            event.schedule.map((s) => (
+              <li class="row">
+                <span class="row__title schedule__time">{s.time}</span>
+                <span class="row__text">{s.what}</span>
+              </li>
+            ))
+          }
+        </ol>
+        <p class="small note" data-reveal>Times and details may change before the date is announced.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tone-bone" id="rsvp">
+    <div class="wrap grid">
+      <div class="col-label" data-reveal>
+        <p class="label">RSVP</p>
+        <p class="small aside">Free. It doesn’t commit you to anything.</p>
+      </div>
+      <div class="col-main" data-reveal>
+        <h2 class="display rsvp__title">Get first notice and first shot at tickets.</h2>
+        <RsvpForm event={event.slug} />
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .ev-hero {
+    position: relative;
+    min-height: min(92svh, 56rem);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    background: var(--ink);
+  }
+  .ev-hero__art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 70%;
+  }
+  .ev-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to top, var(--ink) 0%, rgba(13, 13, 12, 0.55) 45%, rgba(13, 13, 12, 0.1) 100%);
+    pointer-events: none;
+  }
+  .ev-hero__inner {
+    position: relative;
+    z-index: 1;
+    padding-top: 9rem;
+    padding-bottom: clamp(3rem, 2rem + 4vw, 5rem);
+    display: grid;
+    gap: clamp(1.25rem, 2.5vw, 1.75rem);
+    justify-items: start;
+  }
+  .ev-hero .lede {
+    max-width: 30rem;
+  }
+  .ev-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, auto));
+    gap: 0.75rem 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .ev-facts dd {
+    margin-top: 0.35rem;
+    font-family: var(--serif);
+    font-size: 1.2rem;
+  }
+  @media (max-width: 40rem) {
+    .ev-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .ev-summary {
+    margin-bottom: clamp(2rem, 4vw, 2.75rem);
+    max-width: 34rem;
+  }
+  .tiers {
+    display: grid;
+    gap: 1.25rem;
+  }
+  @media (min-width: 52rem) {
+    .tiers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .tier {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    padding: clamp(1.4rem, 3vw, 2rem);
+    border: 1px solid var(--rule-strong);
+    background: var(--bg-raised);
+  }
+  .tier--vip {
+    border-color: var(--accent);
+  }
+  .tier__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .tier__name {
+    font-family: var(--serif);
+    font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.7rem);
+    font-weight: 330;
+    line-height: 1.15;
+  }
+  .tier__price {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 1.6rem + 1.4vw, 2.8rem);
+    font-weight: 280;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .tier__list {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .tier__list li {
+    position: relative;
+    padding-left: 1.25rem;
+    color: var(--fg-soft);
+  }
+  .tier__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.75em;
+    width: 0.6rem;
+    height: 1px;
+    background: var(--accent);
+  }
+  .tier .btn {
+    justify-self: start;
+  }
+  .tier__soon {
+    padding-top: 1rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .schedule .row {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    display: grid;
+    align-items: baseline;
+  }
+  .schedule__time {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .note {
+    margin-top: 1rem;
+  }
+  #tickets,
+  #rsvp {
+    scroll-margin-top: 4rem;
+  }
+  .aside {
+    margin-top: 1rem;
+    max-width: 16rem;
+  }
+  .rsvp__title {
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+    max-width: 16ch;
+  }
+</style>

@@ -2,13 +2,11 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Ridges from '../components/Ridges.astro';
-import Upcoming from '../components/Upcoming.astro';
 import Invitation from '../components/Invitation.astro';
-import { site, href } from '../data/site';
-import { upcoming } from '../data/events';
+import { site, href, show } from '../data/site';
+import { nextEvent, whenLine, whereLine } from '../data/events';
 
 const experiences = (await getCollection('experiences')).sort((a, b) => a.data.order - b.data.order);
-const hasDates = upcoming().length > 0;
 ---
 
 <Base>
@@ -23,7 +21,7 @@ const hasDates = upcoming().length > 0;
         A community for people who build things and would rather meet across a table than through a screen.
       </p>
       <div class="hero__actions" data-reveal style="--d:.22s">
-        <a class="btn" href={href('/membership/#apply')}>Apply for Founders</a>
+        <a class="btn" href={href('/membership/#apply')}>Apply for membership</a>
         <a class="arrow-link" href="#what">What it is</a>
       </div>
     </div>
@@ -75,14 +73,25 @@ const hasDates = upcoming().length > 0;
   </section>
 
   {
-    hasDates && (
+    show.event && nextEvent && (
       <section class="section">
         <div class="wrap grid">
           <p class="label col-label" data-reveal>
-            Upcoming
+            Next event
           </p>
-          <div class="col-main" data-reveal>
-            <Upcoming />
+          <div class="col-main">
+            <a class="ev-card" href={href(`/events/${nextEvent.slug}/`)} data-reveal>
+              <img class="ev-card__art" src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" loading="lazy" />
+              <span class="ev-card__body">
+                <span class="label">{nextEvent.kind}</span>
+                <span class="ev-card__title">{nextEvent.title}</span>
+                <span class="ev-card__line">{nextEvent.positioning}</span>
+                <span class="ev-card__meta">
+                  {whenLine(nextEvent)} · {whereLine(nextEvent)}
+                </span>
+                <span class="arrow-link">RSVP and tickets</span>
+              </span>
+            </a>
           </div>
         </div>
       </section>
@@ -150,5 +159,50 @@ const hasDates = upcoming().length > 0;
   }
   .more {
     margin-top: 2rem;
+  }
+  .ev-card {
+    display: grid;
+    border: 1px solid var(--rule-strong);
+    background: var(--bg-raised);
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+  }
+  .ev-card__art {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: center 70%;
+  }
+  .ev-card__body {
+    display: grid;
+    gap: 0.75rem;
+    padding: clamp(1.4rem, 3vw, 2.25rem);
+  }
+  .ev-card__title {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .ev-card__line {
+    color: var(--fg-soft);
+    max-width: 32rem;
+  }
+  .ev-card__meta {
+    font-size: 0.95rem;
+  }
+  .ev-card:hover {
+    border-color: var(--accent);
+  }
+  @media (min-width: 52rem) {
+    .ev-card {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+    .ev-card__art {
+      aspect-ratio: auto;
+      height: 100%;
+    }
   }
 </style>

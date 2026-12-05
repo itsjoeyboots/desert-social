@@ -1,7 +1,7 @@
 -- Desert Social: email alerts for new form submissions.
 --
--- Every new membership application, partner inquiry or contact message sends
--- one plain email to info@desertsocialaz.com through Resend (resend.com).
+-- Every new membership application, partner inquiry, contact message or event
+-- RSVP sends one plain email to info@desertsocialaz.com through Resend (resend.com).
 --
 -- Before running this file:
 --   1. Sign up at resend.com with info@desertsocialaz.com (alerts can only go
@@ -55,16 +55,28 @@ begin
       r->>'reason'
     ];
   elsif tg_table_name = 'partner_inquiries' then
-    v_subject := 'New partner inquiry: ' || (r->>'business');
+    v_subject := 'New partner inquiry: ' || (r->>'business')
+                 || coalesce(' (' || nullif(r->>'package', 'Not a sponsorship') || ')', '');
     v_lines := array[
       'Name: '     || (r->>'full_name'),
       'Business: ' || (r->>'business'),
       'Type: '     || (r->>'partner_type'),
+      'Package: '  || coalesce(r->>'package', '—'),
       'Email: '    || (r->>'email'),
       'Phone: '    || coalesce(r->>'phone', '—'),
       'Link: '     || coalesce(r->>'link', '—'),
       '',
       r->>'message'
+    ];
+  elsif tg_table_name = 'event_rsvps' then
+    v_subject := 'New RSVP: ' || initcap(replace(r->>'event', '-', ' ')) || ' – ' || (r->>'full_name')
+                 || ' (' || (r->>'party_size') || case when (r->>'vip')::boolean then ', VIP interest' else '' end || ')';
+    v_lines := array[
+      'Name: '  || (r->>'full_name'),
+      'Email: ' || (r->>'email'),
+      'Phone: ' || coalesce(r->>'phone', '—'),
+      'Party: ' || (r->>'party_size'),
+      'VIP interest: ' || case when (r->>'vip')::boolean then 'yes' else 'no' end
     ];
   else
     v_subject := 'New message (' || (r->>'topic') || '): ' || (r->>'full_name');
@@ -106,10 +118,13 @@ revoke all on function public.notify_new_submission() from public, anon, authent
 drop trigger if exists notify_new_submission on public.membership_applications;
 drop trigger if exists notify_new_submission on public.partner_inquiries;
 drop trigger if exists notify_new_submission on public.contact_messages;
+drop trigger if exists notify_new_submission on public.event_rsvps;
 
 create trigger notify_new_submission after insert on public.membership_applications
   for each row execute function public.notify_new_submission();
 create trigger notify_new_submission after insert on public.partner_inquiries
   for each row execute function public.notify_new_submission();
 create trigger notify_new_submission after insert on public.contact_messages
+  for each row execute function public.notify_new_submission();
+create trigger notify_new_submission after insert on public.event_rsvps
   for each row execute function public.notify_new_submission();

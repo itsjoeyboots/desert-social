@@ -1,7 +1,7 @@
 ---
-// The Founders offer in brief, closing most pages. Numbers come from
+// The Founding membership in brief, closing most pages. Numbers come from
 // src/data/membership.ts.
-import { founders, usd } from '../data/membership';
+import { founding, usd } from '../data/membership';
 import { href } from '../data/site';
 
 interface Props {
@@ -13,28 +13,27 @@ const { compact = false } = Astro.props;
 
 <section class="section tone-bone invitation">
   <div class="wrap grid">
-    <p class="label col-label" data-reveal>{founders.name} membership</p>
+    <p class="label col-label" data-reveal>{founding.name} membership</p>
     <div class="col-main">
       <h2 class="display" data-reveal>
-        {founders.capWords} places. <em>Then it closes.</em>
+        The first {founding.capWords.toLowerCase()}. <em>Then it closes.</em>
       </h2>
       <p class="invitation__terms" data-reveal>
-        <span>{usd(founders.initiation)} to join</span>
-        <span>{usd(founders.monthly)} a month</span>
-        <span>{founders.terms.monthly.replace('.', '')}</span>
+        <span>{usd(founding.yearly)} a year</span>
+        <span>Cancel anytime</span>
         <span>Pay only once you’re accepted</span>
       </p>
       {
         !compact && (
           <ul class="invitation__list" data-reveal>
-            {founders.includedNow.map((item) => (
+            {founding.benefits.slice(0, 4).map((item) => (
               <li>{item.title}</li>
             ))}
           </ul>
         )
       }
       <div class="btn-row" data-reveal>
-        <a class="btn" href={href('/membership/#apply')}>Apply for Founders</a>
+        <a class="btn" href={href('/membership/#apply')}>Apply for membership</a>
         {!compact && <a class="arrow-link" href={href('/membership/#how')}>How membership works</a>}
       </div>
     </div>

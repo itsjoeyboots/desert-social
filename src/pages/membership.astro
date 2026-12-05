@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import ApplyForm from '../components/ApplyForm.astro';
-import { tiers, founders, usd } from '../data/membership';
+import { tiers, founding, usd } from '../data/membership';
 
 const steps = [
   {
@@ -10,41 +10,37 @@ const steps = [
   },
   {
     title: 'We read it',
-    text: 'We read every application ourselves. We’re looking for character, curiosity and generosity, not status or what you drive.',
-  },
-  {
-    title: 'We talk',
-    text: 'If it looks like a fit, we reach out to get to know you and answer your questions.',
+    text: 'We read every application ourselves. We’re looking for character, curiosity and generosity, not status.',
   },
   {
     title: 'You join',
-    text: `Once you’re accepted, we send a payment link for the ${usd(founders.initiation)} initiation and your first ${usd(founders.monthly)} month. Nothing is charged through this site.`,
+    text: `If it’s a fit, we send you a payment link for ${usd(founding.yearly)} a year. Nothing is charged through this site.`,
   },
 ];
 
 const questions = [
   { q: 'Is applying a commitment?', a: 'No. Applying is free. You only pay if you’re accepted and decide to join.' },
-  { q: 'Can I cancel?', a: founders.terms.cancel },
-  { q: 'How do I pay?', a: 'After you’re accepted, we send you a payment link for the initiation and the first month.' },
-  { q: 'Do I need a car to join?', a: 'No. Cars are part of what we do, not a condition of belonging.' },
-  { q: 'Is this only for business owners?', a: 'No. We’re looking for good company, whatever you do.' },
-  { q: 'Where do gatherings happen?', a: 'Around Gilbert and the East Valley. Venues and dates are shared with members first.' },
+  { q: 'How do I pay?', a: `Once you’re accepted, we email you a secure payment link for ${usd(founding.yearly)}. It renews yearly.` },
+  { q: 'Can I cancel?', a: founding.terms.cancel },
+  { q: 'Do I need to be a business owner?', a: 'No. We’re looking for good company, whatever you do.' },
+  { q: 'Where do events happen?', a: 'Around Gilbert and the East Valley. Members hear about dates first.' },
   {
-    q: `What happens after ${founders.capWords.toLowerCase()}?`,
-    a: 'Founders membership closes. The founder rate stays with the people who hold it.',
+    q: `What happens after the first ${founding.capWords.toLowerCase()}?`,
+    a: 'Founding membership closes. Founding members keep their place and their rate.',
   },
 ];
 ---
 
+
 <Base
   title="Membership"
-  description="How Founders membership at Desert Social works: twenty-five places, $250 to join and $50 a month, paid only once you're accepted. What's included, the steps, and the application."
+  description="Founding membership at Desert Social: open to the first fifty, $199 a year, paid only once you're accepted. What's included, how it works, and the application."
 >
   <header class="page-head">
     <div class="wrap">
       <p class="label" data-reveal>Membership</p>
-      <h1 class="display" data-reveal style="--d:.06s">Founders <em>membership.</em></h1>
-      <p class="lede" data-reveal style="--d:.12s">{founders.summary}</p>
+      <h1 class="display" data-reveal style="--d:.06s">Founding <em>membership.</em></h1>
+      <p class="lede" data-reveal style="--d:.12s">{founding.summary}</p>
     </div>
   </header>
 
@@ -56,17 +52,17 @@ const questions = [
             <div>
               <dt class="label">Places</dt>
               <dd class="figures__num">{tier.cap}</dd>
-              <dd class="figures__note">{tier.name} only. When they’re taken, it closes.</dd>
+              <dd class="figures__note">The first {tier.capWords.toLowerCase()} only. Then it closes.</dd>
             </div>
             <div>
-              <dt class="label">To join</dt>
-              <dd class="figures__num">{usd(tier.initiation)}</dd>
-              <dd class="figures__note">Once, when you’re accepted. {tier.terms.initiation}</dd>
+              <dt class="label">Each year</dt>
+              <dd class="figures__num">{usd(tier.yearly)}</dd>
+              <dd class="figures__note">{tier.terms.billing} Paid only once you’re accepted.</dd>
             </div>
             <div>
-              <dt class="label">Each month</dt>
-              <dd class="figures__num">{usd(tier.monthly)}</dd>
-              <dd class="figures__note">Locked while you’re a member. {tier.terms.monthly}</dd>
+              <dt class="label">Commitment</dt>
+              <dd class="figures__num">None</dd>
+              <dd class="figures__note">Cancel anytime and it won’t renew.</dd>
             </div>
           </dl>
         </div>
@@ -78,7 +74,7 @@ const questions = [
     <div class="wrap grid">
       <p class="label col-label" data-reveal>How it works</p>
       <div class="col-main">
-        <h2 class="title section-title" data-reveal>Four steps, and you only pay at the last one.</h2>
+        <h2 class="title section-title" data-reveal>Three steps, and you only pay at the last one.</h2>
         <ol class="steps" data-reveal>
           {
             steps.map((s, i) => (
@@ -102,10 +98,10 @@ const questions = [
     <div class="wrap grid">
       <p class="label col-label" data-reveal>What you get</p>
       <div class="col-main">
-        <h2 class="title section-title" data-reveal>Included from day one.</h2>
+        <h2 class="title section-title" data-reveal>What members get.</h2>
         <ul class="rows" data-reveal>
           {
-            founders.includedNow.map((item) => (
+            founding.benefits.map((item) => (
               <li class="row">
                 <h3 class="row__title">{item.title}</h3>
                 <p class="row__text">{item.detail}</p>
@@ -113,21 +109,6 @@ const questions = [
             ))
           }
         </ul>
-
-        <h2 class="title section-title section-title--next" data-reveal>What we’re building next.</h2>
-        <ul class="rows rows--quiet" data-reveal>
-          {
-            founders.beingBuilt.map((item) => (
-              <li class="row">
-                <h3 class="row__title">{item.title}</h3>
-                <p class="row__text">{item.detail}</p>
-              </li>
-            ))
-          }
-        </ul>
-        <p class="small note" data-reveal>
-          This is where we’re headed, not a schedule. Founders are offered each one first, as it opens.
-        </p>
       </div>
     </div>
   </section>
@@ -230,9 +211,6 @@ const questions = [
     margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
     font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem);
   }
-  .section-title--next {
-    margin-top: clamp(3rem, 6vw, 4.5rem);
-  }
 
   .steps {
     border-top: 1px solid var(--rule-strong);
@@ -273,13 +251,6 @@ const questions = [
     }
   }
 
-  .rows--quiet .row__title {
-    color: var(--fg-soft);
-  }
-  .note {
-    margin-top: 1rem;
-    max-width: 30rem;
-  }
 
   #how,
   #apply {

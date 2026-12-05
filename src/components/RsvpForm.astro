@@ -1,0 +1,33 @@
+---
+import Form from './Form.astro';
+import Field from './Field.astro';
+import { partySizes } from '../data/forms';
+
+interface Props {
+  event: string;
+}
+const { event } = Astro.props;
+---
+
+<Form
+  kind="rsvp"
+  submitLabel="Save my spot on the list"
+  doneTitle="You’re on the list."
+  doneText="You’ll hear first when the date and venue are set, and you’ll get first shot at tickets before they go public."
+>
+  <input type="hidden" name="event" value={event} />
+  <Field name="full_name" label="Your name" required autocomplete="name" half />
+  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" half />
+  <Field name="phone" label="Phone" type="tel" autocomplete="tel" inputmode="tel" maxlength={30} half hint="For a text when tickets open." />
+  <Field name="party_size" label="How many of you?" type="select" options={partySizes} required half />
+  <label class="choice rsvp-vip">
+    <input type="checkbox" name="vip" value="yes" />
+    <span>I’m interested in VIP</span>
+  </label>
+</Form>
+
+<style>
+  .rsvp-vip {
+    grid-column: 1 / -1;
+  }
+</style>
