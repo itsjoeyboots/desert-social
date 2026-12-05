@@ -1,7 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Ridges from '../components/Ridges.astro';
 import Invitation from '../components/Invitation.astro';
 import { site, href, show } from '../data/site';
 import { nextEvent, whenLine, whereLine } from '../data/events';
@@ -11,7 +10,10 @@ const experiences = (await getCollection('experiences')).sort((a, b) => a.data.o
 
 <Base>
   <section class="hero">
-    <Ridges />
+    <picture class="hero__art" aria-hidden="true">
+      <source srcset={href('/art/sunset-wide.webp')} media="(min-width: 50rem)" type="image/webp" />
+      <img src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" fetchpriority="high" />
+    </picture>
     <div class="wrap hero__inner">
       <p class="label" data-reveal>{site.location}</p>
       <h1 class="hero-title" data-reveal style="--d:.08s">
@@ -110,13 +112,21 @@ const experiences = (await getCollection('experiences')).sort((a, b) => a.data.o
     overflow: hidden;
     background: var(--ink);
   }
+  .hero__art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 70% 65%;
+  }
   .hero::after {
     content: '';
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(to right, var(--ink) 0%, rgba(13, 13, 12, 0.82) 38%, rgba(13, 13, 12, 0.2) 100%),
-      linear-gradient(to top, var(--ink) 0%, rgba(13, 13, 12, 0) 34%);
+      linear-gradient(to right, rgba(13, 13, 12, 0.7) 0%, rgba(13, 13, 12, 0.35) 40%, rgba(13, 13, 12, 0) 65%),
+      linear-gradient(to top, var(--ink) 0%, rgba(13, 13, 12, 0) 22%);
     pointer-events: none;
   }
   .hero__inner {
@@ -203,6 +213,28 @@ const experiences = (await getCollection('experiences')).sort((a, b) => a.data.o
     .ev-card__art {
       aspect-ratio: auto;
       height: 100%;
+    }
+  }
+  /* Phones: the art sits above the words instead of behind them. */
+  @media (max-width: 49.99rem) {
+    .hero {
+      flex-direction: column;
+      align-items: stretch;
+      min-height: 0;
+    }
+    .hero__art img {
+      position: relative;
+      display: block;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      object-position: 60% 72%;
+    }
+    .hero::after {
+      display: none;
+    }
+    .hero__inner {
+      padding-top: 0;
+      margin-top: 0.5rem;
     }
   }
 </style>

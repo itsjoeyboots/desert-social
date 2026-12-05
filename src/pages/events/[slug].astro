@@ -24,7 +24,7 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
 >
   <section class="ev-hero">
     <picture class="ev-hero__art" aria-hidden="true">
-      <source srcset={href('/art/sunset-1600.webp')} media="(min-width: 50rem)" type="image/webp" />
+      <source srcset={href('/art/sunset-wide.webp')} media="(min-width: 50rem)" type="image/webp" />
       <img src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" fetchpriority="high" />
     </picture>
     <div class="wrap ev-hero__inner">
@@ -137,7 +137,8 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(to top, var(--ink) 0%, rgba(13, 13, 12, 0.55) 45%, rgba(13, 13, 12, 0.1) 100%);
+      linear-gradient(to right, rgba(13, 13, 12, 0.7) 0%, rgba(13, 13, 12, 0.35) 40%, rgba(13, 13, 12, 0) 65%),
+      linear-gradient(to top, var(--ink) 0%, rgba(13, 13, 12, 0) 22%);
     pointer-events: none;
   }
   .ev-hero__inner {
@@ -264,5 +265,27 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
   .rsvp__title {
     margin-bottom: clamp(2rem, 4vw, 3rem);
     max-width: 16ch;
+  }
+  /* Phones: the art sits above the words instead of behind them. */
+  @media (max-width: 49.99rem) {
+    .ev-hero {
+      flex-direction: column;
+      align-items: stretch;
+      min-height: 0;
+    }
+    .ev-hero__art img {
+      position: relative;
+      display: block;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      object-position: 60% 72%;
+    }
+    .ev-hero::after {
+      display: none;
+    }
+    .ev-hero__inner {
+      padding-top: 0;
+      margin-top: 0.5rem;
+    }
   }
 </style>

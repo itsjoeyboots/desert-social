@@ -16,9 +16,13 @@ Most changes are a one-file edit. Layouts don't need touching.
 | To change | Edit |
 | --- | --- |
 | Email, Instagram, location, tagline | `src/data/site.ts` |
-| The Founders membership: places, prices, what's included, what's coming | `src/data/membership.ts` |
+| The Founding membership: places, price, benefits | `src/data/membership.ts` |
 | Add or edit an experience | `src/content/experiences/*.md`: one file each, ordered by `order` |
-| Announce a gathering | `src/data/events.ts`: add an entry and it appears on Home and Experiences |
+| An event: date, venue, tickets, run of show | `src/data/events.ts` (each event gets `/events/<slug>/`) |
+| Publish or hide the event page and RSVP | `show.event` in `src/data/site.ts` |
+| Stripe payment links (tickets, membership, sponsors) | `src/data/payments.ts`: a ticket button appears once its link is set |
+| Sponsor packages | `sponsorPackages` in `src/data/forms.ts` **and** `allowed_packages` in `supabase/setup.sql` |
+| Artwork and share images | `design/art.py` (run `python3 design/art.py`), philosophy in `design/horizon-ledger.md` |
 | Form choices (interests, partner types, contact topics) | `src/data/forms.ts` **and** the matching list in `supabase/setup.sql` |
 | Page copy | `src/pages/*.astro` |
 
@@ -26,11 +30,11 @@ Adding a second membership tier means adding another object to `tiers` in `src/d
 
 ## Forms
 
-All three forms (membership, partners, contact) post to one database function, `submit_form`, in the Supabase project `morrbqpugsjgqrvqijqv`. It checks every field again on the server, ignores obvious bots (a hidden field, plus a minimum time on the page) and limits each visitor to 5 submissions per 10 minutes.
+All four forms (membership, partners, contact, event RSVP) post to one database function, `submit_form`, in the Supabase project `morrbqpugsjgqrvqijqv`. It checks every field again on the server, ignores obvious bots (a hidden field, plus a minimum time on the page) and limits each visitor to 5 submissions per 10 minutes.
 
-**One-time setup:** in Supabase open **SQL Editor → New query**, paste all of `supabase/setup.sql` and click **Run**. Running it again is safe.
+**Setup and updates:** in Supabase open **SQL Editor → New query**, paste all of `supabase/setup.sql` and click **Run**, then do the same with `supabase/alerts.sql`. Both are safe to run again, and running them again is how changes reach the database.
 
-**Reading submissions:** Supabase → **Table Editor** → `membership_applications`, `partner_inquiries` or `contact_messages`. Change an application's `status` as you review it.
+**Reading submissions:** Supabase → **Table Editor** → `membership_applications`, `partner_inquiries`, `contact_messages` or `event_rsvps`. Change an application's `status` as you review it.
 
 The publishable key in `src/data/site.ts` is meant to be public. It can only call `submit_form` and can't read anything back. Never put the **secret** key in this repository.
 
