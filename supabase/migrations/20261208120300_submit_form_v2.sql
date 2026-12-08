@@ -343,7 +343,7 @@ begin
     else -- rsvp: one request per person per event; asking again updates it.
       insert into public.registrations as r (event_id, contact_id, kind, status, party_size, vip_interest, source)
       values (v_event, v_contact, 'request', 'requested', (p->>'party_size')::integer,
-              p->'vip' = 'true'::jsonb, v_source)
+              coalesce(p->'vip' = 'true'::jsonb, false), v_source)
       on conflict (event_id, contact_id) where kind = 'request' do update set
         party_size   = excluded.party_size,
         vip_interest = excluded.vip_interest,

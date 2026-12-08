@@ -2,6 +2,19 @@
 
 One Postgres database (Supabase project `morrbqpugsjgqrvqijqv`). Source of truth: `supabase/migrations/`, applied in filename order. Each migration has an undo file in `supabase/rollbacks/`. Run `tests/db/run.sh` to test the whole set on a local database.
 
+## On the live database
+
+Migrations 001–005 were applied to the live project on **8 December 2026**, after the backup in `backups/2026-12-08/`:
+- **Dry run first.** All five ran inside one transaction that was then thrown away, against the real schema. Nothing was kept.
+- **Then the real run, one file at a time.**
+- **Result:**
+  - The 2 existing contact messages became 2 contacts and 2 inquiries. No one is opted in to email.
+  - Sync triggers sit on the 3 original tables.
+  - `submit_form` is byte-for-byte unchanged.
+  - The public key can call only `submit_form` and `submit_form_v2`. Every table refuses it.
+
+The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
+
 ## Rules (spec 11.1)
 
 - **One contact per email.** Emails are stored trimmed and lower case. A second form from the same address updates the same contact. Blanks never erase what we already have.

@@ -12,7 +12,24 @@
 -- Duplicates are merged cautiously: one contact per normalised email; nothing
 -- else is merged. Old forms didn't ask for marketing consent, so none is
 -- recorded and no one is opted in to email.
+--
+-- Works on both shapes of the original schema: the live database (main) has
+-- no event_rsvps table and no partner_inquiries.package column; the v2
+-- branch's schema has both.
 -- Rollback: supabase/rollbacks/20261208120200_legacy_sync.down.sql
+
+-- Original RSVPs, or none if this database never had the table.
+create or replace function app_private.legacy_rsvps()
+returns table (id uuid, created_at timestamptz, status text, event text, full_name text, email text,
+               phone text, party_size integer, vip boolean)
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if to_regclass('public.event_rsvps') is not null then
+    return query execute
+      'select id, created_at, status, event, full_name, email, phone, party_size, vip from public.event_rsvps';
+  end if;
+end;
+$$;
 
 create or replace function app_private.sync_legacy()
 returns void
@@ -35,7 +52,7 @@ begin
       from public.contact_messages
     union all
     select app_private.normalize_email(email), full_name, phone, null, null, null, created_at, 'legacy_rsvp'
-      from public.event_rsvps
+      from app_private.legacy_rsvps()
   ),
   valid as (
     select * from legacy where email ~ '^[^\s@]+@[^\s@]+\.[^\s@]{2,}$'
@@ -116,7 +133,7 @@ begin
   insert into public.sponsor_leads as s
     (contact_id, organization, website, tier_interest, goals, notes, stage, source, legacy_id, created_at, updated_at)
   select c.id, p.business, p.link,
-         case p.package
+         case to_jsonb(p) ->> 'package'   -- column only exists on the v2 schema
            when 'Community Sponsor – $250'    then 'community'
            when 'Event Sponsor – $500'        then 'event'
            when 'Presenting Sponsor – $1,000' then 'presenting'
@@ -124,7 +141,7 @@ begin
            else case when p.partner_type = 'Venue' then 'venue' else 'custom' end
          end,
          p.message,
-         'Original form. Type: ' || p.partner_type || coalesce('. Package: ' || p.package, '') || '.',
+         'Original form. Type: ' || p.partner_type || coalesce('. Package: ' || (to_jsonb(p) ->> 'package'), '') || '.',
          case p.status when 'replied' then 'contacted' when 'closed' then 'closed' else 'new' end,
          'legacy_partner', p.id, p.created_at, p.created_at
     from public.partner_inquiries p
@@ -153,7 +170,7 @@ begin
          case v.status when 'invited' then 'invited' when 'bought' then 'converted'
                        when 'not_coming' then 'cancelled' else 'requested' end,
          v.party_size, v.vip, 'legacy_rsvp', v.id, v.created_at, v.created_at
-    from public.event_rsvps v
+    from app_private.legacy_rsvps() v
     join public.contacts c on c.email = app_private.normalize_email(v.email)
     join public.events e on e.slug = v.event
    order by e.id, c.id, v.created_at desc
@@ -178,6 +195,7 @@ end;
 $$;
 
 revoke all on function app_private.sync_legacy() from public, anon, authenticated;
+revoke all on function app_private.legacy_rsvps() from public, anon, authenticated;
 
 -- Runs inside the live site's form submission, so it must never make that
 -- submission fail: on any problem it logs a warning and the copy is retried
@@ -200,6 +218,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['membership_applications', 'partner_inquiries', 'contact_messages', 'event_rsvps'] loop
+    continue when to_regclass('public.' || t) is null;
     execute format('drop trigger if exists %1$s_to_crm on public.%1$I', t);
     execute format('create trigger %1$s_to_crm after insert or update on public.%1$I
                       for each statement execute function app_private.sync_legacy_trigger()', t);

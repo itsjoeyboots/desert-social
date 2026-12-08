@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Tests supabase/migrations on a throwaway local Postgres (16+): applies them
-# on top of the live site's schema and made-up submissions, runs the checks in
-# test.sql, rolls everything back, and applies it again.
+# Tests supabase/migrations on throwaway local Postgres databases (16+):
+#   1. on the v2 branch's schema (supabase/setup.sql, all four original tables)
+#      with made-up submissions: the full checks in test.sql, rollback, re-apply;
+#   2. on an exact copy of the live database's structure
+#      (backups/2026-12-08/schema.sql: three original tables, no RSVPs):
+#      backfill counts, the live form, the new forms, rollback.
 #
 # Uses the usual PG* environment variables (PGHOST, PGUSER, ...) and needs a
 # superuser. It creates and drops its own database. Never point it at Supabase.
@@ -45,6 +48,39 @@ echo "── apply again after a rollback"
 up
 expect "every original submitter is a contact again" "$(val "select count(*) from public.contacts")" "7"
 expect "submit_form_v2 is back" "$(val "select count(*) from pg_proc where proname = 'submit_form_v2'")" "1"
+
+echo "── the live database's shape (backups/2026-12-08/schema.sql)"
+dropdb --if-exists "$DB"
+createdb "$DB"
+q -f tests/db/shim.sql
+quiet -f backups/2026-12-08/schema.sql
+q -f - >/dev/null <<'SQL'
+create or replace function pg_temp.live(form text, body jsonb, ip text) returns void language plpgsql as $$
+begin
+  perform set_config('request.headers', jsonb_build_object('x-forwarded-for', ip)::text, true);
+  if public.submit_form(form, body, '', 5000, '/test/') ->> 'ok' <> 'true' then raise exception 'live % failed', form; end if;
+end;
+$$;
+select pg_temp.live('contact', '{"full_name":"Kim Lee","email":"kim@example.com","topic":"General question","message":"Are you hosting anything soon?"}', '10.11.0.1');
+select pg_temp.live('contact', '{"full_name":"Kim Lee","email":"KIM@example.com ","topic":"Membership","message":"Following up on my question."}', '10.11.0.2');
+select pg_temp.live('membership', '{"full_name":"Lou Park","email":"lou@example.com","phone":"480 555 0102","profession":"Chef","interests":["Social events"],"reason":"I would like to meet people who cook."}', '10.11.0.3');
+select pg_temp.live('partner', '{"full_name":"Max Ruiz","email":"max@example.com","business":"Ruiz Garage","partner_type":"Automotive business","message":"Happy to host a drive."}', '10.11.0.4');
+SQL
+live_counts() { val "select (select count(*) from membership_applications) || '/' || (select count(*) from partner_inquiries) || '/' || (select count(*) from contact_messages)"; }
+expect "no RSVP table, as on the live database" "$(val "select to_regclass('public.event_rsvps') is null")" "t"
+before_live=$(live_counts)
+up
+up
+expect "backfill: contacts / applications / sponsor leads / inquiries / requests" "$(val "select (select count(*) from contacts) || '/' || (select count(*) from applications) || '/' || (select count(*) from sponsor_leads) || '/' || (select count(*) from inquiries) || '/' || (select count(*) from registrations)")" "3/1/1/2/0"
+expect "sync triggers on the three original tables" "$(val "select count(*) from pg_trigger where tgname like '%_to_crm'")" "3"
+expect "live form still works and reaches the CRM" "$(val "select set_config('request.headers', '{\"x-forwarded-for\":\"10.11.0.9\"}', false); select public.submit_form('contact', '{\"full_name\":\"Ned\",\"email\":\"ned@example.com\",\"topic\":\"Press\",\"message\":\"Writing about the club.\"}', '', 5000, '/')->>'ok'; select count(*) from contacts where email = 'ned@example.com'" | tail -1)" "1"
+expect "new waitlist form works" "$(val "select set_config('request.headers', '{\"x-forwarded-for\":\"10.11.0.10\"}', false); set role anon; select public.submit_form_v2('waitlist', '{\"first_name\":\"Oli\",\"last_name\":\"Ng\",\"email\":\"oli@example.com\",\"city\":\"Chandler\",\"consent_email\":true}', '', 5000, '/', null, '{}', '2026-12-08', null)->>'ok'" | tail -1)" "true"
+expect "new request-access form works" "$(val "select set_config('request.headers', '{\"x-forwarded-for\":\"10.11.0.11\"}', false); set role anon; select public.submit_form_v2('rsvp', '{\"event\":\"sunset-social\",\"first_name\":\"Oli\",\"last_name\":\"Ng\",\"email\":\"oli@example.com\",\"party_size\":\"2\",\"consent_privacy\":true}', '', 5000, '/', null, '{}', '2026-12-08', null)->>'ok'" | tail -1)" "true"
+mid_live=$(live_counts)
+expect "original tables only grew by the live form above" "$mid_live" "${before_live%/*}/$(( ${before_live##*/} + 1 ))"
+down
+expect "rollback leaves only the original tables" "$(val "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'public'")" "contact_messages,form_rate_limits,membership_applications,partner_inquiries"
+expect "original rows untouched by the rollback" "$(live_counts)" "$mid_live"
 
 echo "── option lists match the website"
 node tests/db/options.mjs
