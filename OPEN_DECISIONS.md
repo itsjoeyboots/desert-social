@@ -8,7 +8,7 @@ callout on a policy page) and never guesses. Updated: 2026-12-08.
 
 | # | Decision or input | Where it shows up | Blocks |
 |---|---|---|---|
-| 3 | **Email sending (Resend).** OK for Claude to use the Resend key already saved in Supabase to: add desertsocialaz.com in Resend, give the key to the email sender, create the delivery-report webhook, and connect Supabase sign-in emails. Then three new DNS records at GoDaddy (`resend._domainkey`, and an MX and a TXT on `send`). Nothing existing changes; Microsoft 365 email is untouched. | Every email to members and guests; password resets | Emails reaching anyone but the team |
+| 3 | **Email sending (Resend).** The domain is connected. Three dashboard steps are left, done by you so the key stays only in Resend and Supabase: (1) a Resend key in the Supabase function secrets as `RESEND_API_KEY`; (2) a Resend webhook to `https://morrbqpugsjgqrvqijqv.supabase.co/functions/v1/resend-webhook` (delivered, bounced, complained), with its signing secret saved as `RESEND_WEBHOOK_SECRET`; (3) Supabase custom SMTP: `smtp.resend.com`, port 465, user `resend`, the key as password, sender `info@desertsocialaz.com`. | Every email to members and guests; password resets | Emails reaching anyone but the team |
 | 15 | **Mailing address for club news.** The law requires a postal address at the bottom of marketing email. A P.O. box is fine. | Club news footer | Sending club news (confirmations don't need it) |
 
 ## Needs the owner (copy and policy)

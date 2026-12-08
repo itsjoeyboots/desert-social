@@ -26,7 +26,8 @@ Migration 008 (email) went live the same evening, the same way, in **test mode**
   - the database can wake it, and it answers "not configured" until it is given the Resend key;
   - forged unsubscribe links are refused;
   - only the club's site may call the preferences endpoint from a browser.
-- Still waiting on the owner: the Resend domain, the delivery webhook, the Resend key for the sender, sign-in emails through Resend, and the mailing address (OPEN_DECISIONS #3 and #15).
+- The owner connected desertsocialaz.com in Resend (DKIM at `resend._domainkey`; `send` points to Resend's sending service). Emails now go from `Desert Social Club <info@desertsocialaz.com>` (`app_private.email_settings.from_address`; to undo, set it back to `Desert Social Club <onboarding@resend.dev>`).
+- Still waiting on the owner: the Resend key for the sender, the delivery webhook, sign-in emails through Resend, and the mailing address (OPEN_DECISIONS #3 and #15).
 
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 
