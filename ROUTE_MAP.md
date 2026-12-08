@@ -26,8 +26,9 @@ Generated files: `/robots.txt`, `/site.webmanifest`, `/sitemap-index.xml`, `/sit
 | Route | Now | Planned |
 | --- | --- | --- |
 | Supabase dashboard | Owner reads the tables | Kept for infrastructure only |
-| `/sign-in/` | — | **Planned**: staff sign-in (email, password, then a 6-digit code). noindex |
-| `/admin/` | — | **Planned**: CRM. noindex. Every request is checked by role inside the database |
+| `/sign-in/` | `src/pages/sign-in.astro` | Members: Stripe portal. Team: link to team sign-in. noindex, not in the sitemap |
+| `/admin/sign-in/`, `/admin/reset/` | `src/pages/admin/` | Team sign-in (email, password, then a 6-digit authenticator code; QR setup the first time) and password reset |
+| `/admin/` and below | `src/pages/admin/` | The CRM: overview, people, applications, experiences (door list), partners, messages, audit log, team. noindex, strict CSP, not in the sitemap. Every request is checked by role and second factor inside the database (ADMIN_GUIDE.md) |
 
 No member or applicant accounts are planned yet (spec 13.1: "if accounts are implemented"). Members manage billing in the Stripe portal.
 
@@ -37,7 +38,7 @@ No member or applicant accounts are planned yet (spec 13.1: "if accounts are imp
 | --- | --- | --- |
 | `POST https://morrbqpugsjgqrvqijqv.supabase.co/rest/v1/rpc/submit_form` | All four forms | Anyone with the publishable key; validated and rate-limited inside |
 | `POST …/rpc/submit_form_v2` (name to be confirmed) | **Planned**: CRM-aware forms | Same |
-| `POST …/rpc/admin_*` | **Planned**: admin reads and writes | Signed-in staff with the right role and a completed second factor |
+| `POST …/rpc/admin_*` | Admin reads and writes (migration 007) | Signed-in staff with the right role and a completed second factor |
 
 ## Webhooks
 

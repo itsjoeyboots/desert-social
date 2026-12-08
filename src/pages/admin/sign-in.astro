@@ -1,0 +1,69 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { href } from '../../data/site';
+---
+
+<Admin title="Team sign-in" bar={false}>
+  <section data-step="password">
+    <p class="adm-muted">
+      For the club’s team. Members manage their membership from <a href={href('/sign-in/')}>Sign in</a>.
+    </p>
+    <form class="adm-form" data-form="password" novalidate>
+      <label class="adm-field">
+        <span>Email</span>
+        <input type="email" name="email" autocomplete="username" required />
+      </label>
+      <label class="adm-field">
+        <span>Password</span>
+        <input type="password" name="password" autocomplete="current-password" required />
+      </label>
+      <div class="adm-actions">
+        <button class="adm-btn" type="submit">Continue</button>
+        <button class="adm-link" type="button" data-forgot>Forgot your password?</button>
+      </div>
+      <p class="adm-status" role="status" data-status></p>
+    </form>
+  </section>
+
+  <section data-step="code" hidden>
+    <div data-enroll hidden>
+      <h2>Set up your second step</h2>
+      <p>
+        Every team sign-in needs a 6-digit code from an authenticator app on your phone, such as Google Authenticator,
+        Microsoft Authenticator, 1Password or Authy. This is a one-time setup.
+      </p>
+      <ol>
+        <li>Open the app and choose to add an account (often a “+” button).</li>
+        <li>Scan this code.</li>
+        <li>Type the 6-digit code the app shows below.</li>
+      </ol>
+      <img class="adm-qr" data-qr alt="QR code to add Desert Social Club to your authenticator app" width="192" height="192" />
+      <p class="adm-muted">Can’t scan it? Enter this key in the app instead: <code class="adm-secret" data-secret></code></p>
+    </div>
+    <p data-enter>Enter the 6-digit code from your authenticator app.</p>
+    <form class="adm-form" data-form="code" novalidate>
+      <label class="adm-field">
+        <span>Code</span>
+        <input
+          class="adm-code"
+          type="text"
+          name="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          required
+        />
+      </label>
+      <div class="adm-actions">
+        <button class="adm-btn" type="submit">Sign in</button>
+        <button class="adm-link" type="button" data-restart>Use a different login</button>
+      </div>
+      <p class="adm-status" role="status" data-status></p>
+    </form>
+  </section>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/sign-in';
+</script>

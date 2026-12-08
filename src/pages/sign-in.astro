@@ -1,6 +1,6 @@
 ---
 import Prose from '../components/Prose.astro';
-import { site, showAll } from '../data/site';
+import { site, showAll, href } from '../data/site';
 import { payments } from '../data/payments';
 
 const portal = payments.livemode || showAll ? payments.portal : null;
@@ -31,5 +31,6 @@ const portal = payments.livemode || showAll ? payments.portal : null;
   }
 
   <h2>Team</h2>
-  <p data-team-signin>Team sign-in is being set up.</p>
+  <p>For the people who run the club: sign in with your email, password and authenticator app.</p>
+  <p><a class="btn btn--ghost" href={href('/admin/sign-in/')}>Team sign-in</a></p>
 </Prose>

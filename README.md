@@ -7,7 +7,12 @@ npm install
 npm run dev       # http://localhost:4321
 npm run build     # writes dist/
 npm run check     # type and template check
+npm run test:unit # signature and CSV tests
+npm run test:db   # all database migrations on a local Postgres (tests/db/run.sh)
+npm run test:e2e:admin  # the team admin in a real browser (after npm run build)
 ```
+
+The team admin (`/admin/`) is described in **ADMIN_GUIDE.md**.
 
 ## Changing content
 

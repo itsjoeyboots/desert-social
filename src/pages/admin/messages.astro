@@ -1,0 +1,13 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Messages">
+  <p class="adm-muted">From the contact page. Reply from your own email, then mark it replied.</p>
+  <div class="adm-tabs" data-tabs role="group" aria-label="Show"></div>
+  <div class="adm-items" data-items></div>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/messages';
+</script>

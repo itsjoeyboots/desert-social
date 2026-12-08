@@ -1,0 +1,41 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { href } from '../../data/site';
+---
+
+<Admin title="Choose a new password" bar={false}>
+  <p class="adm-muted" data-reset-wait role="status">Checking your reset link…</p>
+
+  <p data-reset-expired hidden>
+    This reset link has expired or was already used. Go to <a href={href('/admin/sign-in/')}>Team sign-in</a> and choose
+    “Forgot your password?” again.
+  </p>
+
+  <form class="adm-form" data-form="code" hidden novalidate>
+    <p>First, enter the 6-digit code from your authenticator app.</p>
+    <label class="adm-field">
+      <span>Code</span>
+      <input class="adm-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+    </label>
+    <button class="adm-btn" type="submit">Continue</button>
+    <p class="adm-status" role="status" data-status></p>
+  </form>
+
+  <form class="adm-form" data-form="password" hidden novalidate>
+    <p>Use at least 12 characters. A password manager can make one for you.</p>
+    <label class="adm-field">
+      <span>New password</span>
+      <input type="password" name="password" autocomplete="new-password" minlength="12" required />
+    </label>
+    <label class="adm-field">
+      <span>Type it again</span>
+      <input type="password" name="again" autocomplete="new-password" minlength="12" required />
+    </label>
+    <button class="adm-btn" type="submit">Save password</button>
+    <p class="adm-status" role="status" data-status></p>
+  </form>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/reset';
+</script>

@@ -1,0 +1,39 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Team">
+  <div class="adm-table-wrap">
+    <table class="adm-table">
+      <thead><tr><th>Email</th><th>Role</th><th>Since</th><th></th></tr></thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+
+  <h2>Add someone</h2>
+  <ol>
+    <li>
+      Create their login in Supabase: <a href="https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/users" target="_blank" rel="noopener">Authentication → Users</a>
+      → Add user → Create new user, with their email and a temporary password, and Auto Confirm on.
+    </li>
+    <li>Give them a role here. They set up their authenticator app the first time they sign in.</li>
+  </ol>
+  <form class="adm-filters" data-add>
+    <label class="adm-field" style="flex:1 1 16rem"><span>Email</span><input type="email" name="email" required /></label>
+    <label class="adm-field">
+      <span>Role</span>
+      <select name="role">
+        <option value="event_staff">Event staff (door list and check-in)</option>
+        <option value="crm_manager">CRM manager (people, applications, partners)</option>
+        <option value="admin">Admin (everything but the team)</option>
+        <option value="owner">Owner (everything)</option>
+      </select>
+    </label>
+    <button class="adm-btn" type="submit">Give access</button>
+    <span class="adm-status" role="status" data-status></span>
+  </form>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/team';
+</script>

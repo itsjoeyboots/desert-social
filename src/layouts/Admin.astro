@@ -1,0 +1,99 @@
+---
+// The team's pages (/admin/). Not part of the public site: no public header
+// or footer, never indexed, and a strict Content-Security-Policy so the page
+// can only run its own scripts and talk to its own database.
+import '../styles/global.css';
+import '../styles/admin.css';
+import { site, href } from '../data/site';
+
+interface Props {
+  title: string;
+  /** false on the sign-in pages: no nav, no "signed in as". */
+  bar?: boolean;
+  wide?: boolean;
+}
+
+const { title, bar = true, wide = false } = Astro.props;
+const csp = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  `connect-src 'self' ${site.supabaseUrl}`,
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+].join('; ');
+const links = [
+  { label: 'Overview', path: '/admin/', roles: 'owner admin crm_manager event_staff' },
+  { label: 'People', path: '/admin/contacts/', roles: 'owner admin crm_manager' },
+  { label: 'Applications', path: '/admin/applications/', roles: 'owner admin crm_manager' },
+  { label: 'Experiences', path: '/admin/events/', roles: 'owner admin crm_manager event_staff' },
+  { label: 'Partners', path: '/admin/partners/', roles: 'owner admin crm_manager' },
+  { label: 'Messages', path: '/admin/messages/', roles: 'owner admin crm_manager' },
+  { label: 'Audit log', path: '/admin/audit/', roles: 'owner admin' },
+  { label: 'Team', path: '/admin/team/', roles: 'owner' },
+];
+const here = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="dark" />
+    <title>{title} — Team · {site.name}</title>
+    <link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
+  </head>
+  <body class="adm">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="adm-bar">
+      <a class="adm-brand" href={href(bar ? '/admin/' : '/')}>Desert Social Club <span>Team</span></a>
+      {
+        bar && (
+          <>
+            <nav class="adm-nav" aria-label="Admin" data-adm-nav hidden>
+              {links.map((l) => (
+                <a
+                  href={href(l.path)}
+                  data-roles={l.roles}
+                  aria-current={here === href(l.path) || (l.path !== '/admin/' && here.startsWith(href(l.path))) ? 'page' : undefined}
+                >
+                  {l.label}
+                </a>
+              ))}
+            </nav>
+            <div class="adm-who" data-adm-bar-signout hidden>
+              <span data-adm-who />
+              <button class="adm-link" type="button" data-adm-signout>
+                Sign out
+              </button>
+            </div>
+          </>
+        )
+      }
+    </header>
+    <main id="main" tabindex="-1" class:list={['adm-main', { 'adm-main--wide': wide }]} data-adm-main aria-busy={bar ? 'true' : 'false'}>
+      <h1 class="adm-title">{title}</h1>
+      {
+        bar ? (
+          <>
+            <p class="adm-loading" data-adm-loading role="status">
+              Checking your sign-in…
+            </p>
+            <div data-adm-content hidden>
+              <slot />
+            </div>
+          </>
+        ) : (
+          <slot />
+        )
+      }
+    </main>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Experiences">
+  <label class="adm-field" data-picker hidden>
+    <span>Experience</span>
+    <select data-event></select>
+  </label>
+  <div data-summary></div>
+
+  <h2>Door list</h2>
+  <p class="adm-muted">Paid tickets and invited guests. Tap Check in as people arrive.</p>
+  <label class="adm-field">
+    <span>Find a name</span>
+    <input type="search" data-find autocomplete="off" />
+  </label>
+  <p class="adm-muted" data-door-count role="status"></p>
+  <ul class="adm-door" data-door></ul>
+
+  <section data-roles="owner admin crm_manager">
+    <h2>Requests for an invitation</h2>
+    <div class="adm-items" data-requests></div>
+  </section>
+  <div data-export></div>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/events';
+</script>

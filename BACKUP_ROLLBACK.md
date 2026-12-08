@@ -63,6 +63,7 @@ https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
 
 | Rollback | What it removes | Data lost |
 |---|---|---|
+| `…140000_admin.down.sql` | The admin functions (the `/admin/` pages then show "couldn't load") | None. Staff roles and the audit log stay. |
 | `…130000_stripe_webhook.down.sql` | The Stripe webhook's database side: event log, link map, `stripe_record_event` | The event log only. Payments, tickets and memberships it created stay. Turn the webhook off in Stripe first (below). |
 | `…120400_alerts_v2.down.sql` | Alert emails for new-site forms | None |
 | `…120300_submit_form_v2.down.sql` | The new forms' database function (the new site's forms then show "email us") | None |
@@ -87,6 +88,27 @@ https://dashboard.stripe.com/webhooks/we_1UkUScR4idcbE6dgM3PILYuR
 While it is off, payments still go through, because Stripe Payment Links don't depend on it. The database just stops hearing about them. Once it is back on, Stripe re-sends anything from the last 3 days, and the database ignores repeats.
 
 If a link were ever changed by mistake, run `node stripe/setup.mjs`. It recreates anything missing and writes the links back into `src/data/payments.ts`. Stripe also keeps its own permanent record of every payment, customer and invoice. That record is the source for reconciling payments, not a replacement for our database backup.
+
+### Supabase Auth settings (changed 8 December 2026 for the admin)
+
+| Setting | Before | Now |
+|---|---|---|
+| Allow new users to sign up | on | **off** (team logins are created in the dashboard) |
+| Minimum password length | 6 | **12** |
+| Site URL | `http://localhost:3000` | `https://desertsocialaz.com` |
+| Redirect URLs | none | `https://desertsocialaz.com/**` |
+
+To undo, change them back in **Authentication → Sign In / Providers** and **URL Configuration**:
+- https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/providers
+- https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/url-configuration
+
+The public site doesn't use Supabase Auth, so none of these affect visitors.
+
+**Lost authenticator (team member).** With the owner's approval, run this in the SQL Editor:
+```sql
+delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'them@example.com');
+```
+They set up a new authenticator at their next sign-in.
 
 ## Before every future migration or deploy
 

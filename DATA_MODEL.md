@@ -13,7 +13,11 @@ Migrations 001–005 were applied to the live project on **8 December 2026**, af
   - `submit_form` is byte-for-byte unchanged.
   - The public key can call only `submit_form` and `submit_form_v2`. Every table refuses it.
 
-Migration 006 (the Stripe webhook) followed on the same day, the same way: dry run, then the real run.
+Migrations 006 (the Stripe webhook) and 007 (the team admin) followed on the same day, the same way: dry run, then the real run. After 007, a temporary test account confirmed on the live project:
+- with a password only, or with no role, every admin function refuses;
+- with the second step and a role, it gets exactly that role's access.
+
+The account was then deleted. Supabase Auth was also locked down: website sign-up is off, and passwords need 12 or more characters.
 
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 
@@ -122,6 +126,42 @@ Stripe tells the database about payments through one webhook endpoint (`we_1UkUS
 
 Run `npm run test:unit` for the signature checks and `npm run test:db` for the database side (GA, VIP, replay, refunds, membership lifecycle, out-of-order events).
 
+## The team admin: `admin_*` functions (migration 007)
+
+The `/admin/` pages call only these. Each one checks, inside the database, three things:
+- the caller is signed in;
+- they have passed the second sign-in step (`aal2` in their token);
+- their role in `staff_roles` allows the action.
+
+The public key can't call any of them. Changes, exports and opened records are written to `audit_logs`, with ids and counts only and never personal details.
+
+| Function | Owner | Admin | CRM manager | Event staff | Logged |
+|---|---|---|---|---|---|
+| `admin_me`, `admin_events`, `admin_check_in` | ✓ | ✓ | ✓ | ✓ | check-in |
+| `admin_overview` | ✓ | ✓ | ✓ | events only | |
+| `admin_registrations` | ✓ | ✓ | ✓ | door list only: no email or phone, only paid or invited | |
+| `admin_lookups`, `admin_contacts`, `admin_contact` | ✓ | ✓ | ✓ | | opening a record |
+| `admin_tag`, `admin_create_tag`, `admin_delete_tag` (staff tags only) | ✓ | ✓ | ✓ | | ✓ |
+| `admin_applications`, `admin_review_application` | ✓ | ✓ | ✓ | | ✓ |
+| `admin_set_request` (invite or decline a request) | ✓ | ✓ | ✓ | | ✓ |
+| `admin_sponsor_leads`, `admin_update_sponsor_lead` | ✓ | ✓ | ✓ | | ✓ |
+| `admin_inquiries`, `admin_update_inquiry` | ✓ | ✓ | ✓ | | ✓ |
+| `admin_export` | ✓ | ✓ | | | ✓ with a row count |
+| `admin_audit` | ✓ | ✓ | | | |
+| `admin_staff`, `admin_set_staff` | ✓ | | | | ✓ |
+
+**Exports respect consent.**
+- `marketing` contains only people who opted in to email and aren't on the suppression list.
+- Application and partner exports leave out staff notes unless `include_notes` is set.
+
+**Status rules.**
+- Applications move submitted → reviewing / more_info → approved / declined. A decision can be reopened, but not flipped straight to the other decision.
+- A request that turned into a ticket can't be changed.
+- Only paid or invited guests can be checked in.
+- The last owner can't be removed or demoted.
+
+The very first owner is set once by hand with `app_private.bootstrap_owner(email)` (see ADMIN_GUIDE.md).
+
 ## Private functions (`app_private`, never reachable with the public key)
 
 | Function | Use |
@@ -130,6 +170,7 @@ Run `npm run test:unit` for the signature checks and `npm run test:db` for the d
 | `sync_legacy()` | Re-run the copy from the original tables by hand |
 | `staff_role()` | The caller's staff role, only with a second factor. The admin (phase 6) checks it inside the database for every read and write. |
 | `apply_subscription()`, `alert_admin()`, `unix_ts()` | Webhook helpers |
+| `require_staff()`, `audit()`, `bootstrap_owner()`, `full_name()` | Admin helpers |
 | `tag_contact()`, `clean()`, `normalize_email()`, `check_*()` | Helpers |
 
 ## Indexes (spec 11.3)

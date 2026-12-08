@@ -10,6 +10,6 @@ export default defineConfig({
   site,
   base,
   trailingSlash: 'always',
-  integrations: [sitemap({ filter: (page) => !page.includes('/404') && !page.includes('/thanks/') })],
+  integrations: [sitemap({ filter: (page) => !page.includes('/404') && !page.includes('/thanks/') && !page.includes('/sign-in/') && !page.includes('/admin/') })],
   build: { inlineStylesheets: 'auto' },
 });

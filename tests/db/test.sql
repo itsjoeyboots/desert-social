@@ -322,3 +322,186 @@ begin
   perform test.eq(test.as_anon('select * from public.stripe_events') like 'permission denied%', true, 'the public key cannot read Stripe events');
 end;
 $$;
+
+-- ── Team admin (migration 007) ──────────────────────────────────────────
+-- Call SQL as a signed-in user (sub) at a sign-in level (aal1/aal2), the way
+-- PostgREST does. Returns the result as text, or 'ERR: <message>'.
+create or replace function test.as_user(sub text, aal text, sql text) returns text language plpgsql as $$
+declare
+  res text;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', sub, 'aal', aal, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    execute 'select (' || sql || ')::text' into res;
+  exception when others then
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    return 'ERR: ' || sqlerrm;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  return res;
+end;
+$$;
+
+do $$
+declare
+  boss constant text := '00000000-0000-0000-0000-0000000000a1';
+  adm  constant text := '00000000-0000-0000-0000-0000000000aa';   -- admin, from the staff checks above
+  crm  constant text := '00000000-0000-0000-0000-0000000000a3';
+  door constant text := '00000000-0000-0000-0000-0000000000a4';
+  nobody constant text := '00000000-0000-0000-0000-0000000000a5';
+  r jsonb;
+  t text;
+  ev uuid;
+  gia uuid;
+  eve uuid;
+  app uuid;
+  req uuid;
+  vipreg uuid;
+  refunded uuid;
+  lead uuid;
+  inq uuid;
+  audits bigint;
+  fn record;
+begin
+  insert into auth.users (id, email) values (boss::uuid, 'boss@example.com'), (crm::uuid, 'crm@example.com'),
+    (door::uuid, 'door@example.com'), (nobody::uuid, 'nobody@example.com'), ('00000000-0000-0000-0000-0000000000a6', 'New.Hire@example.com');
+  insert into public.staff_roles (user_id, role) values (boss::uuid, 'owner'), (crm::uuid, 'crm_manager'), (door::uuid, 'event_staff');
+  select id into ev from public.events where slug = 'sunset-social';
+  select id into gia from public.contacts where email = 'gia@example.com';
+  select id into eve from public.contacts where email = 'eve@example.com';
+
+  raise notice '── admin: who may call what';
+  for fn in select p.oid, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname like 'admin\_%' loop
+    if has_function_privilege('anon', fn.oid, 'execute') then raise exception 'FAIL anon can run %', fn.proname; end if;
+    if not has_function_privilege('authenticated', fn.oid, 'execute') then raise exception 'FAIL staff cannot run %', fn.proname; end if;
+  end loop;
+  perform test.eq(test.n($q$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\_%'$q$), 22::bigint, '22 admin functions, none open to the public key');
+  perform test.eq(test.as_anon('select public.admin_me()') like 'permission denied%', true, 'the public key cannot call the admin');
+  perform test.eq(test.as_user(nobody, 'aal2', 'public.admin_me()'), 'ERR: not_authorized', 'a signed-in non-staff user is refused');
+  perform test.eq(test.as_user(boss, 'aal1', 'public.admin_overview()'), 'ERR: not_authorized', 'the owner without the second step is refused');
+  perform test.eq(test.as_user(boss, 'aal2', 'public.admin_me()')::jsonb, '{"role":"owner","email":"boss@example.com"}'::jsonb, 'the owner with the second step is in');
+  perform test.eq(test.as_user(boss, 'aal2', 'public.admin_contacts()')::jsonb ? 'rows', true, 'owner can list people');
+  perform test.eq(test.as_user(crm, 'aal2', 'public.admin_contacts()')::jsonb ? 'rows', true, 'CRM manager can list people');
+  perform test.eq(test.as_user(crm, 'aal2', $q$public.admin_export('contacts')$q$), 'ERR: not_authorized', 'CRM manager cannot export');
+  perform test.eq(test.as_user(crm, 'aal2', 'public.admin_audit()'), 'ERR: not_authorized', 'CRM manager cannot read the audit log');
+  perform test.eq(test.as_user(crm, 'aal2', 'public.admin_staff()'), 'ERR: not_authorized', 'CRM manager cannot manage the team');
+  perform test.eq(test.as_user(adm, 'aal2', 'public.admin_staff()'), 'ERR: not_authorized', 'admin cannot manage the team');
+  perform test.eq(test.as_user(door, 'aal2', 'public.admin_contacts()'), 'ERR: not_authorized', 'door staff cannot list people');
+  perform test.eq(test.as_user(door, 'aal2', format('public.admin_contact(%L)', gia)), 'ERR: not_authorized', 'door staff cannot open a person');
+  r := test.as_user(door, 'aal2', 'public.admin_overview()')::jsonb;
+  perform test.eq(r ? 'events' and not r ? 'contacts', true, 'door staff see the events card only');
+  perform test.eq(test.as_anon('select app_private.bootstrap_owner(''x@example.com'')') like 'permission denied%', true, 'the public key cannot make an owner');
+
+  raise notice '── admin: overview and people';
+  r := test.as_user(adm, 'aal2', 'public.admin_overview()')::jsonb;
+  perform test.eq((r->'contacts'->>'total')::bigint, test.n($q$select 1 from public.contacts where status = 'active'$q$), 'overview counts people');
+  perform test.eq(jsonb_array_length(r->'events'), 1, 'and the upcoming event');
+  r := test.as_user(crm, 'aal2', $q$public.admin_contacts(q => 'GIA')$q$)::jsonb;
+  perform test.eq((r->>'total')::int || '|' || (r->'rows'->0->>'email'), '1|gia@example.com', 'search by name, any case');
+  perform test.eq((test.as_user(crm, 'aal2', $q$public.admin_contacts(q => '%')$q$)::jsonb->>'total')::int, 0, 'a typed % is matched literally');
+  perform test.eq((test.as_user(crm, 'aal2', $q$public.admin_contacts(tag => 'sponsor-lead')$q$)::jsonb->>'total')::bigint,
+                  test.n($q$select 1 from public.contact_tags ct join public.tags t on t.id = ct.tag_id where t.slug = 'sponsor-lead'$q$), 'filter by tag');
+  r := test.as_user(crm, 'aal2', $q$public.admin_contacts(consent => 'email', lim => 200)$q$)::jsonb;
+  perform test.eq(r->'rows' @> '[{"email":"gia@example.com"}]', false, 'the opted-in filter leaves out suppressed people');
+  perform test.eq(jsonb_array_length(test.as_user(crm, 'aal2', $q$public.admin_contacts(lim => 2)$q$)::jsonb->'rows'), 2, 'paging limit');
+
+  audits := test.n('select 1 from public.audit_logs');
+  r := test.as_user(crm, 'aal2', format('public.admin_contact(%L)', eve))::jsonb;
+  perform test.eq(r->'contact'->>'email', 'eve@example.com', 'open a person');
+  perform test.eq(r->'timeline' @> '[{"kind":"payment"}]' and r->'timeline' @> '[{"kind":"registration"}]' and r->'timeline' @> '[{"kind":"form"}]', true, 'timeline: forms, places and payments');
+  perform test.eq(test.n('select 1 from public.audit_logs') - audits, 1::bigint, 'opening a person is logged');
+  perform test.eq((select actor_role || '|' || action from public.audit_logs order by id desc limit 1), 'crm_manager|contact.view', 'with who and what');
+
+  raise notice '── admin: tags';
+  perform test.eq(test.as_user(crm, 'aal2', $q$public.admin_create_tag('Rooftop VIPs', 'x')$q$) like 'ERR: Use 2 to 40%', true, 'tag names are checked');
+  perform test.eq(test.as_user(crm, 'aal2', $q$public.admin_create_tag('rooftop-vips', 'Rooftop VIPs')$q$)::jsonb->>'slug', 'rooftop-vips', 'create a tag');
+  perform test.eq(test.as_user(crm, 'aal2', $q$public.admin_create_tag('rooftop-vips', 'Again')$q$), 'ERR: That tag already exists.', 'no duplicate tags');
+  audits := test.n('select 1 from public.audit_logs');
+  perform test.eq(test.as_user(crm, 'aal2', format('public.admin_tag(array[%L, %L]::uuid[], %L)', gia, eve, 'rooftop-vips'))::int, 2, 'tag two people at once');
+  perform test.eq(test.as_user(crm, 'aal2', format('public.admin_tag(array[%L, %L]::uuid[], %L)', gia, eve, 'rooftop-vips'))::int, 0, 'tagging again changes nothing');
+  perform test.eq(test.n('select 1 from public.audit_logs') - audits, 2::bigint, 'one log row per person tagged');
+  perform test.eq(test.as_user(crm, 'aal2', format('public.admin_tag(array[%L]::uuid[], %L, false)', gia, 'rooftop-vips'))::int, 1, 'untag');
+  perform test.eq(test.as_user(crm, 'aal2', $q$public.admin_delete_tag('waitlist')$q$) like 'ERR: The site uses this tag%', true, 'the site''s own tags cannot be deleted');
+  perform test.eq(test.as_user(crm, 'aal2', $q$public.admin_delete_tag('rooftop-vips')$q$)::int, 1, 'delete a staff tag');
+  perform test.eq((test.as_user(crm, 'aal2', 'public.admin_lookups()')::jsonb->'tags') @> '[{"slug":"rooftop-vips"}]', false, 'and it is gone');
+
+  raise notice '── admin: applications';
+  select id into app from public.applications where status = 'submitted' order by created_at limit 1;
+  r := test.as_user(crm, 'aal2', format($q$public.admin_review_application(%L, 'approved', notes => 'Met at the soft launch; secret note')$q$, app))::jsonb;
+  perform test.eq(r->>'status', 'approved', 'approve an application');
+  perform test.eq(r->>'membership_link', 'https://buy.stripe.com/fZu9AVafng7K5QL5Wj8og02', 'approval returns the membership link');
+  perform test.eq((select (reviewed_by = crm::uuid) and internal_notes like 'Met at%' from public.applications where id = app), true, 'reviewer and notes saved');
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_review_application(%L, 'declined')$q$, app)), 'ERR: An application that is approved can''t be moved to declined.', 'approved cannot jump to declined');
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_review_application(%L, 'reviewing')$q$, app))::jsonb->>'status', 'reviewing', 'but can be reopened');
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_review_application(%L, 'approved')$q$, app))::jsonb->>'status', 'approved', 'and approved again');
+  perform test.eq(test.as_user(door, 'aal2', 'public.admin_applications()'), 'ERR: not_authorized', 'door staff cannot see applications');
+
+  raise notice '── admin: requests, door list and check-in';
+  select id into req from public.registrations where kind = 'request' and status = 'requested' order by created_at limit 1;
+  r := test.as_user(crm, 'aal2', format($q$public.admin_set_request(%L, 'invited')$q$, req))::jsonb;
+  perform test.eq(r->>'status' || '|' || jsonb_array_length(r->'links'), 'invited|2', 'invite returns both ticket links');
+  perform test.eq(test.as_user(door, 'aal2', format($q$public.admin_set_request(%L, 'declined')$q$, req)), 'ERR: not_authorized', 'door staff cannot answer requests');
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_set_request(%L, 'declined')$q$,
+                    (select id from public.registrations where contact_id = eve and kind = 'request'))), 'ERR: They already bought a ticket.', 'a converted request stays');
+  r := test.as_user(door, 'aal2', format('public.admin_registrations(%L)', ev))::jsonb;
+  perform test.eq(jsonb_path_exists(r, '$[*] ? (exists(@.email) || exists(@.phone))'), false, 'the door list has no email or phone');
+  perform test.eq(jsonb_path_exists(r, '$[*] ? (@.status != "paid" && @.status != "invited")'), false, 'and only people who are coming');
+  perform test.eq(jsonb_path_exists(test.as_user(adm, 'aal2', format('public.admin_registrations(%L)', ev))::jsonb, '$[*].email'), true, 'office staff see contact details');
+  select g.id into vipreg from public.registrations g join public.ticket_types tt on tt.id = g.ticket_type_id where tt.code = 'vip' and g.status = 'paid';
+  select g.id into refunded from public.registrations g where g.contact_id = eve and g.kind = 'ticket';
+  perform test.eq(test.as_user(door, 'aal2', format('public.admin_check_in(%L)', vipreg))::jsonb->>'checked_in_at' is not null, true, 'door staff check someone in');
+  perform test.eq(test.n(format($q$select 1 from public.contact_tags ct join public.tags t on t.id = ct.tag_id join public.registrations g on g.contact_id = ct.contact_id
+                    where g.id = %L and t.slug in ('past-attendee', 'vip-attendee')$q$, vipreg)), 2::bigint, 'and they are tagged past and VIP attendee');
+  perform test.eq(test.as_user(door, 'aal2', format('public.admin_check_in(%L)', refunded)) like 'ERR: Only people with a ticket%', true, 'a refunded ticket cannot be checked in');
+  perform test.eq(test.as_user(door, 'aal2', format('public.admin_check_in(%L, false)', vipreg))::jsonb->>'checked_in_at', null, 'undo a check-in');
+
+  raise notice '── admin: partners and messages';
+  select id into lead from public.sponsor_leads where organization = 'Ortiz Motors';
+  r := test.as_user(crm, 'aal2', format($q$public.admin_update_sponsor_lead(%L, '{"stage":"won","next_action":"Send the invoice","notes":"Budget agreed"}')$q$, lead))::jsonb;
+  perform test.eq(r->>'stage' || '|' || (r->>'owner_id'), 'won|' || crm, 'move a partner along');
+  perform test.eq(test.n(format($q$select 1 from public.contact_tags ct join public.tags t on t.id = ct.tag_id where t.slug = 'sponsor' and ct.contact_id = %L$q$, r->>'contact_id')), 1::bigint, 'a won partner is tagged sponsor');
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_update_sponsor_lead(%L, '{"organization":"X"}')$q$, lead)) like 'ERR: Only stage%', true, 'other fields cannot be changed');
+  select id into inq from public.inquiries limit 1;
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_update_inquiry(%L, 'replied')$q$, inq))::jsonb->>'status', 'replied', 'mark a message replied');
+  perform test.eq(test.as_user(crm, 'aal2', format($q$public.admin_update_inquiry(%L, 'spam')$q$, inq)), 'ERR: Choose new, replied or closed.', 'unknown status refused');
+
+  raise notice '── admin: exports';
+  audits := test.n('select 1 from public.audit_logs');
+  r := test.as_user(adm, 'aal2', $q$public.admin_export('marketing')$q$)::jsonb;
+  perform test.eq(jsonb_array_length(r->'rows')::bigint,
+                  test.n($q$select 1 from public.contacts c where c.status = 'active' and c.email_opt_in and not exists (select 1 from public.suppressions s where s.email = c.email)$q$),
+                  'marketing export: opted in and not suppressed only');
+  perform test.eq(jsonb_path_exists(r, '$.rows[*][0] ? (@ == "gia@example.com")'), false, 'a bounced address is left out');
+  perform test.eq((select action || '|' || (metadata->>'rows') from public.audit_logs order by id desc limit 1), 'export.marketing|' || jsonb_array_length(r->'rows'), 'the export is logged with its size');
+  r := test.as_user(adm, 'aal2', $q$public.admin_export('applications')$q$)::jsonb;
+  perform test.eq(r->'columns' ? 'internal_notes' or r::text like '%secret note%', false, 'notes are left out by default');
+  r := test.as_user(adm, 'aal2', $q$public.admin_export('applications', include_notes => true)$q$)::jsonb;
+  perform test.eq(r->'columns' ? 'internal_notes' and r::text like '%secret note%', true, 'and included when chosen');
+  perform test.eq(test.as_user(adm, 'aal2', $q$public.admin_export('registrations')$q$), 'ERR: Choose an event.', 'an event list needs an event');
+  perform test.eq(jsonb_array_length(test.as_user(boss, 'aal2', format($q$public.admin_export('registrations', %L)$q$, ev))::jsonb->'rows')::bigint,
+                  test.n(format('select 1 from public.registrations where event_id = %L', ev)), 'event list export');
+  perform test.eq(test.n('select 1 from public.audit_logs') - audits, 4::bigint, 'every export is logged');
+
+  raise notice '── admin: audit log and team';
+  r := test.as_user(adm, 'aal2', 'public.admin_audit(lim => 3)')::jsonb;
+  perform test.eq(jsonb_array_length(r) || '|' || (r->0->>'action') || '|' || (r->0->>'by'), '3|export.registrations|boss@example.com', 'audit log, newest first, with who');
+  perform test.eq(test.n($q$select 1 from public.audit_logs where metadata::text like '%@%' or metadata::text like '%secret note%'$q$), 0::bigint, 'no emails or notes in the audit log');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_set_staff(' new.hire@EXAMPLE.com ', 'event_staff')$q$)::jsonb->>'role', 'event_staff', 'owner adds a team member');
+  perform test.eq(jsonb_array_length(test.as_user(boss, 'aal2', 'public.admin_staff()')::jsonb), 5, 'the team list');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_set_staff('stranger@example.com', 'admin')$q$), 'ERR: No login with that email. Create it in Supabase first.', 'only existing logins');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_set_staff('boss@example.com', 'admin')$q$), 'ERR: This is the only owner. Make someone else owner first.', 'the last owner stays');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_set_staff('new.hire@example.com', null)$q$)::jsonb->>'role', null, 'remove a team member');
+  perform test.eq(test.as_user('00000000-0000-0000-0000-0000000000a6', 'aal2', 'public.admin_me()'), 'ERR: not_authorized', 'and they are out at once');
+  begin
+    perform app_private.bootstrap_owner('crm@example.com');
+    raise exception 'FAIL a second owner was bootstrapped';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok  the first-owner shortcut works only once';
+  end;
+end;
+$$;

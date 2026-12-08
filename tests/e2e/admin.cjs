@@ -1,0 +1,329 @@
+// End-to-end test of the team admin (/admin/) in a real browser.
+//
+// - Builds nothing: run `npm run build` first. Serves dist/ with `astro preview`.
+// - Sets up a throwaway local database ($DB) with the migrations and the
+//   made-up data from tests/db/test.sql (owner, admin, CRM manager, door staff).
+// - Stands in for Supabase Auth (password, authenticator setup, codes) and
+//   sends every admin_* call to that database with the signed-in person's
+//   claims, so the real SQL decides what is allowed.
+//
+// Needs Playwright, psql and a local Postgres superuser (like tests/db/run.sh).
+// Run: node tests/e2e/admin.cjs
+const { chromium } = require('playwright');
+const { execFileSync, spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '../..');
+const DB = process.env.DB || `dsc_e2e_admin_${process.pid}`;
+const PORT = Number(process.env.PORT || 4331);
+const BASE = `http://127.0.0.1:${PORT}`;
+const SUPA = 'https://morrbqpugsjgqrvqijqv.supabase.co';
+const PASSWORD = 'correct horse battery staple';
+const CODE = '123456';
+const users = {
+  'boss@example.com': '00000000-0000-0000-0000-0000000000a1',
+  'crm@example.com': '00000000-0000-0000-0000-0000000000a3',
+  'door@example.com': '00000000-0000-0000-0000-0000000000a4',
+};
+
+// ── database ────────────────────────────────────────────────────────────
+const psql = (args, input) =>
+  execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', DB, ...args], { input, cwd: ROOT, env: { ...process.env, PGOPTIONS: '-c client_min_messages=warning' } }).toString();
+const sql = (q) => psql(['-At', '-c', q]).trim();
+
+function setupDb() {
+  execFileSync('createdb', [DB]);
+  psql(['-f', 'tests/db/shim.sql']);
+  psql(['-f', 'supabase/setup.sql']);
+  psql(['-f', 'tests/db/seed_legacy.sql']);
+  for (const f of fs.readdirSync(path.join(ROOT, 'supabase/migrations')).sort()) psql(['-f', `supabase/migrations/${f}`]);
+  psql(['-f', 'tests/db/test.sql']);
+  // Call a public function by name with PostgREST-style named JSON arguments.
+  psql(['-f', '-'], `
+create or replace function test.call_rpc(fn text, args jsonb) returns jsonb language plpgsql as $$
+declare
+  names text[];
+  types text[];
+  parts text[] := '{}';
+  v jsonb;
+  res jsonb;
+begin
+  select p.proargnames, array(select format_type(t, null) from unnest(p.proargtypes) with ordinality u(t, n) order by n)
+    into names, types from pg_proc p where p.proname = fn and p.pronamespace = 'public'::regnamespace;
+  if not found then
+    return jsonb_build_object('__err', 'function not found', '__code', 'PGRST202');
+  end if;
+  for i in 1 .. coalesce(array_length(names, 1), 0) loop
+    if args ? names[i] then
+      v := args -> names[i];
+      parts := parts || format('%I => %L::%s', names[i],
+        case when jsonb_typeof(v) = 'null' then null
+             when types[i] like '%[]' then (select '{' || string_agg(x, ',') || '}' from jsonb_array_elements_text(v) x)
+             when types[i] = 'jsonb' then v::text
+             else v #>> '{}' end, types[i]);
+    end if;
+  end loop;
+  begin
+    execute format('select to_jsonb(public.%I(%s))', fn, array_to_string(parts, ', ')) into res;
+  exception when others then
+    return jsonb_build_object('__err', sqlerrm, '__code', sqlstate);
+  end;
+  return jsonb_build_object('__ok', res);
+end;
+$$;
+grant usage on schema test to authenticated;
+grant execute on function test.call_rpc(text, jsonb) to authenticated;
+-- A name that would run code if it were ever put into the page as HTML.
+insert into public.contacts (email, first_name, last_name) values ('xss@example.com', '<img src=x onerror="window.__xss=1">', 'Probe');
+`);
+}
+
+function callRpc(fn, body, claims) {
+  const out = psql(['-At', '-v', `fn=${fn}`, '-v', `args=${body || '{}'}`, '-v', `claims=${JSON.stringify(claims)}`, '-f', '-'],
+    `select set_config('request.jwt.claims', :'claims', false);
+set role authenticated;
+select test.call_rpc(:'fn', :'args'::jsonb);`).trim().split('\n').pop();
+  return JSON.parse(out);
+}
+
+// ── stand-in for Supabase Auth ──────────────────────────────────────────
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (claims) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}.c2lnbmF0dXJl`;
+const decode = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+const factors = {}; // user id → [{id, status}]
+
+function userObject(id, email) {
+  return {
+    id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-12-08T00:00:00Z',
+    factors: (factors[id] ?? []).map((f) => ({ id: f.id, factor_type: 'totp', status: f.status, friendly_name: f.id, created_at: '2026-12-08T00:00:00Z', updated_at: '2026-12-08T00:00:00Z' })),
+  };
+}
+function session(id, email, aal) {
+  const now = Math.floor(Date.now() / 1000);
+  const access_token = jwt({ sub: id, email, aud: 'authenticated', role: 'authenticated', aal, amr: [{ method: 'password', timestamp: now }], exp: now + 3600, iat: now, session_id: 's-' + id });
+  return { access_token, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r-' + id, user: userObject(id, email) };
+}
+const json = (route, status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+
+async function fakeSupabase(page, log) {
+  await page.route(`${SUPA}/auth/v1/**`, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const bearer = (req.headers()['authorization'] || '').replace(/^Bearer /, '');
+    const me = bearer.split('.').length === 3 ? decode(bearer) : null;
+    const body = req.postData() ? JSON.parse(req.postData()) : {};
+    const p = url.pathname.replace('/auth/v1', '');
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (p === '/token' && url.searchParams.get('grant_type') === 'password') {
+      const id = users[body.email];
+      if (!id || body.password !== PASSWORD) return json(route, 400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      return json(route, 200, session(id, body.email, 'aal1'));
+    }
+    if (p === '/user' && me) return json(route, 200, userObject(me.sub, me.email));
+    if (p === '/factors' && req.method() === 'POST' && me) {
+      const f = { id: `f-${me.sub.slice(-2)}-${Date.now()}`, status: 'unverified' };
+      (factors[me.sub] ??= []).push(f);
+      return json(route, 200, { id: f.id, type: 'totp', friendly_name: body.friendly_name, totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>', secret: 'JBSWY3DPEHPK3PXP', uri: 'otpauth://totp/test' } });
+    }
+    let m;
+    if ((m = p.match(/^\/factors\/([^/]+)$/)) && req.method() === 'DELETE' && me) {
+      factors[me.sub] = (factors[me.sub] ?? []).filter((f) => f.id !== m[1]);
+      return json(route, 200, { id: m[1] });
+    }
+    if ((m = p.match(/^\/factors\/([^/]+)\/challenge$/)) && me) return json(route, 200, { id: 'c-' + Date.now(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
+    if ((m = p.match(/^\/factors\/([^/]+)\/verify$/)) && me) {
+      if (body.code !== CODE) return json(route, 422, { code: 'mfa_verification_failed', error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' });
+      const f = (factors[me.sub] ?? []).find((x) => x.id === m[1]);
+      if (f) f.status = 'verified';
+      return json(route, 200, session(me.sub, me.email, 'aal2'));
+    }
+    if (p === '/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    log.push(`unhandled auth call ${req.method()} ${p}`);
+    return json(route, 404, { msg: 'not handled by the test' });
+  });
+  await page.route(`${SUPA}/rest/v1/rpc/*`, async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    const fn = new URL(req.url()).pathname.split('/').pop();
+    const bearer = (req.headers()['authorization'] || '').replace(/^Bearer /, '');
+    if (bearer.split('.').length !== 3) return json(route, 401, { code: '42501', message: 'permission denied' });
+    const c = decode(bearer);
+    const out = callRpc(fn, req.postData(), { sub: c.sub, aal: c.aal, role: 'authenticated' });
+    if ('__err' in out) return json(route, 400, { code: out.__code, message: out.__err, details: null, hint: null });
+    return json(route, 200, out.__ok);
+  });
+}
+
+// ── the checks ──────────────────────────────────────────────────────────
+let failures = 0;
+// SHOTS=dir saves screenshots of the main screens there.
+const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true }) : null);
+function check(ok, text) {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`);
+  if (!ok) failures++;
+}
+
+async function signIn(page, email, { firstTime = true } = {}) {
+  await page.goto(`${BASE}/admin/sign-in/`);
+  await page.fill('input[name=email]', email);
+  await page.fill('input[name=password]', PASSWORD);
+  await page.click('[data-form=password] button[type=submit]');
+  await page.locator('[data-step=code]').waitFor({ state: 'visible' });
+  if (firstTime) check(await page.locator('[data-enroll]').isVisible(), `${email}: first sign-in shows the authenticator setup`);
+  await page.fill('input[name=code]', CODE);
+  await page.click('[data-form=code] button[type=submit]');
+  await page.waitForURL(`${BASE}/admin/`);
+  await page.locator('[data-adm-content]').waitFor({ state: 'visible' });
+}
+
+(async () => {
+  setupDb();
+  const server = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+  const browser = await chromium.launch();
+  const log = [];
+  let page;
+  const errors = [];
+  try {
+    for (let i = 0; i < 60; i++) {
+      try { await fetch(`${BASE}/admin/sign-in/`); break; } catch { await new Promise((r) => setTimeout(r, 500)); }
+    }
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+    await fakeSupabase(page, log);
+
+    // Signed out → sign-in.
+    await page.goto(`${BASE}/admin/contacts/`);
+    await page.waitForURL(/\/admin\/sign-in\/\?next=/);
+    check(true, 'signed out: an admin page sends you to team sign-in');
+
+    // Wrong password, then the first sign-in with authenticator setup.
+    await page.fill('input[name=email]', 'boss@example.com');
+    await page.fill('input[name=password]', 'nope');
+    await page.click('[data-form=password] button[type=submit]');
+    await page.locator('[data-form=password] [data-status][data-tone=error]').waitFor();
+    check((await page.textContent('[data-form=password] [data-status]')).includes('don’t match'), 'a wrong password is refused');
+    await page.fill('input[name=password]', PASSWORD);
+    await page.click('[data-form=password] button[type=submit]');
+    await page.locator('[data-enroll]').waitFor({ state: 'visible' });
+    check((await page.getAttribute('[data-qr]', 'src')).startsWith('data:image/svg+xml'), 'first sign-in shows a QR code to scan');
+    check((await page.textContent('[data-secret]')) === 'JBSWY3DPEHPK3PXP', 'and the key to type instead');
+    await page.fill('input[name=code]', '000000');
+    await page.click('[data-form=code] button[type=submit]');
+    await page.locator('[data-form=code] [data-status][data-tone=error]').waitFor();
+    check(true, 'a wrong code is refused');
+    await page.fill('input[name=code]', CODE);
+    await page.click('[data-form=code] button[type=submit]');
+    await page.waitForURL(`${BASE}/admin/contacts/`);
+    await page.locator('[data-adm-content]').waitFor({ state: 'visible' });
+    check((await page.textContent('[data-adm-who]')).includes('boss@example.com · owner'), 'owner signed in and sent back to the page they wanted');
+    check(await page.locator('.adm-nav a', { hasText: 'Team' }).isVisible(), 'the owner sees Team');
+    await page.locator('[data-rows] tr[data-id]').first().waitFor();
+    await shot(page, 'people');
+
+    // People: search, the XSS probe, a timeline, bulk tag.
+    await page.fill('input[name=q]', 'probe');
+    await page.click('[data-filters] button[type=submit]');
+    await page.locator('[data-rows] tr[data-id]').first().waitFor();
+    check((await page.textContent('[data-rows]')).includes('<img src=x'), 'a name with HTML in it shows as plain text');
+    check((await page.evaluate(() => window.__xss)) === undefined, 'and runs nothing');
+    await page.fill('input[name=q]', 'gia');
+    await page.click('[data-filters] button[type=submit]');
+    await page.waitForFunction(() => document.querySelector('[data-count]')?.textContent?.startsWith('1 person'));
+    await page.click('[data-rows] a[data-open]');
+    await page.locator('[data-detail] .adm-timeline').waitFor();
+    check((await page.textContent('[data-detail]')).includes('gia@example.com'), 'open a person and see their timeline');
+    await shot(page, 'person');
+    await page.click('[data-back]');
+    await page.fill('input[name=q]', '');
+    await page.click('[data-filters] button[type=submit]');
+    await page.waitForFunction(() => document.querySelectorAll('[data-rows] tr[data-id]').length > 2);
+    const boxes = page.locator('[data-rows] tr[data-id] input[type=checkbox]');
+    await boxes.nth(0).check();
+    await boxes.nth(1).check();
+    page.once('dialog', (d) => d.accept('Rooftop regulars'));
+    await page.click('[data-new-tag]');
+    await page.waitForFunction(() => document.querySelector('[data-bulk-status]')?.textContent?.includes('created'));
+    await page.click('[data-bulk-add]');
+    await page.waitForFunction(() => /2 people tagged/.test(document.querySelector('[data-bulk-status]')?.textContent ?? ''));
+    check(sql("select count(*) from contact_tags ct join tags t on t.id = ct.tag_id where t.slug = 'rooftop-regulars'") === '2', 'bulk tag two people with a new tag');
+
+    // Export.
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.adm-export button >> text=Export everyone (CSV)')]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    check(dl.suggestedFilename().startsWith('dsc-contacts-') && csv.startsWith('﻿email,first_name'), 'export everyone downloads a CSV');
+    check(csv.includes("\"'=") || !csv.includes('\n='), 'no cell starts a formula');
+    check(sql("select count(*) from audit_logs where action = 'export.contacts'") === '1', 'the export is in the audit log');
+
+    // Applications: approve one and get the membership link.
+    await page.goto(`${BASE}/admin/applications/`);
+    await page.locator('[data-items] .adm-item, [data-items] .adm-empty').first().waitFor();
+    const approve = page.locator('[data-items] .adm-item button', { hasText: /^Approve$/ }).first();
+    await shot(page, 'applications');
+    if (await approve.count()) {
+      await approve.click();
+      const mail = page.locator('a.adm-btn', { hasText: 'Email them' }).first();
+      await mail.waitFor();
+      check(decodeURIComponent(await mail.getAttribute('href')).includes('https://buy.stripe.com/fZu9AVafng7K5QL5Wj8og02'), 'approving offers an email with the membership link');
+    } else {
+      check(false, 'there was an application to approve');
+    }
+    const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('.adm-export button >> text=Export applications (CSV)')]);
+    check(!fs.readFileSync(await dl2.path(), 'utf8').split('\r\n')[0].includes('internal_notes'), 'applications export leaves notes out by default');
+
+    // Audit log.
+    await page.goto(`${BASE}/admin/audit/`);
+    await page.locator('[data-rows] tr').first().waitFor();
+    check((await page.textContent('[data-rows]')).includes('export.applications'), 'the audit log shows the latest actions');
+    await page.click('[data-adm-signout]');
+    await page.waitForURL(`${BASE}/admin/sign-in/`);
+    check(true, 'sign out');
+
+    // CRM manager: no exports, audit log or team.
+    await signIn(page, 'crm@example.com');
+    await shot(page, 'overview-crm');
+    const nav = await page.textContent('.adm-nav');
+    check(!nav.includes('Audit') && !nav.includes('Team') && nav.includes('People'), 'CRM manager: no Audit log or Team in the menu');
+    await page.goto(`${BASE}/admin/contacts/`);
+    await page.locator('[data-rows] tr').first().waitFor();
+    check((await page.locator('.adm-export').count()) === 0, 'CRM manager: no export buttons');
+    await page.goto(`${BASE}/admin/audit/`);
+    await page.locator('[data-adm-loading]').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-adm-loading]')?.textContent?.includes('isn’t part of your role'));
+    check(true, 'CRM manager: the audit page says it is not part of their role');
+    await page.click('[data-adm-signout]');
+    await page.waitForURL(`${BASE}/admin/sign-in/`);
+
+    // Door staff on a phone: the door list and check-in only.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signIn(page, 'door@example.com');
+    check(!(await page.textContent('.adm-nav')).includes('People'), 'door staff: no People in the menu');
+    await shot(page, 'door-overview-320');
+    await page.goto(`${BASE}/admin/events/`);
+    const pia = page.locator('[data-door] li', { hasText: 'Pia' });
+    await pia.waitFor();
+    check((await pia.textContent()).includes('VIP'), 'door list shows the VIP guest');
+    await shot(page, 'door-list-320');
+    check(!(await page.textContent('[data-door]')).includes('@'), 'door list shows no email addresses');
+    await pia.locator('button', { hasText: 'Check in' }).click();
+    await pia.locator('button', { hasText: 'Undo' }).waitFor();
+    check(sql("select count(*) from registrations g join contacts c on c.id = g.contact_id where c.email = 'pia@example.com' and g.checked_in_at is not null") === '1', 'check-in is saved');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 320, 'no sideways scrolling at 320px');
+    check((await page.locator('[data-requests]').count()) === 0, 'door staff do not see requests');
+
+    check(errors.length === 0, `no script errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
+    check(log.length === 0, `no unexpected auth calls${log.length ? ': ' + log.join(' | ') : ''}`);
+  } catch (e) {
+    console.error(e.message.split('\n')[0]);
+    if (page) console.error('page:', page.url(), '|', await page.textContent('[data-adm-loading]').catch(() => ''), '| errors:', errors.join(' | '), '| auth:', log.join(' | '));
+    failures++;
+  } finally {
+    await browser.close();
+    server.kill();
+    if (!process.env.KEEP_DB) execFileSync('dropdb', ['--if-exists', DB]);
+  }
+  console.log(failures ? `${failures} admin check(s) failed.` : 'All admin end-to-end checks passed.');
+  process.exit(failures ? 1 : 0);
+})();

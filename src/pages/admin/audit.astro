@@ -1,0 +1,20 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Audit log" wide>
+  <p class="adm-muted">Every change, export and opened record, newest first. Entries can’t be edited or deleted.</p>
+  <div class="adm-table-wrap">
+    <table class="adm-table">
+      <thead>
+        <tr><th>When</th><th>Who</th><th>What</th><th>Record</th><th>Details</th></tr>
+      </thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+  <div class="adm-pager"><button class="adm-btn adm-btn--ghost" type="button" data-more>Load older</button></div>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/audit';
+</script>

@@ -1,0 +1,65 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="People" wide>
+  <section data-list>
+    <form class="adm-filters" data-filters role="search">
+      <label class="adm-field">
+        <span>Search</span>
+        <input type="search" name="q" placeholder="Name, email, phone, company" />
+      </label>
+      <label class="adm-field"><span>Tag</span><select name="tag"><option value="">Any tag</option></select></label>
+      <label class="adm-field"><span>Interest</span><select name="interest"><option value="">Any interest</option></select></label>
+      <label class="adm-field"><span>First came from</span><select name="source"><option value="">Anywhere</option></select></label>
+      <label class="adm-field">
+        <span>Email list</span>
+        <select name="consent">
+          <option value="">Anyone</option>
+          <option value="email">On the email list</option>
+          <option value="none">Not opted in</option>
+        </select>
+      </label>
+      <button class="adm-btn" type="submit">Search</button>
+    </form>
+    <div data-export></div>
+    <p class="adm-muted" data-count role="status"></p>
+    <div class="adm-table-wrap">
+      <table class="adm-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" data-all aria-label="Select everyone on this page" /></th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>City</th>
+            <th>Tags</th>
+            <th>Email list</th>
+            <th>Last activity</th>
+          </tr>
+        </thead>
+        <tbody data-rows></tbody>
+      </table>
+    </div>
+    <div class="adm-pager">
+      <button class="adm-btn adm-btn--ghost" type="button" data-prev>Previous</button>
+      <button class="adm-btn adm-btn--ghost" type="button" data-next>Next</button>
+    </div>
+    <div class="adm-bulk" data-bulk hidden>
+      <strong data-selected></strong>
+      <label class="adm-field">
+        <span class="visually-hidden">Tag</span>
+        <select data-bulk-tag></select>
+      </label>
+      <button class="adm-btn" type="button" data-bulk-add>Add tag</button>
+      <button class="adm-btn adm-btn--ghost" type="button" data-bulk-remove>Remove tag</button>
+      <button class="adm-link" type="button" data-new-tag>New tag…</button>
+      <span class="adm-status" role="status" data-bulk-status></span>
+    </div>
+  </section>
+
+  <section data-detail hidden></section>
+</Admin>
+
+<script>
+  import '../../scripts/admin/pages/contacts';
+</script>

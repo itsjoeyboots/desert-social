@@ -9,13 +9,15 @@
     "preview": "astro preview",
     "check": "astro check",
     "test:db": "bash tests/db/run.sh",
-    "test:unit": "node --test tests/unit/*.test.mjs"
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:e2e:admin": "node tests/e2e/admin.cjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",
     "@astrojs/sitemap": "^3.2.1",
     "@fontsource-variable/archivo": "^5.1.0",
     "@fontsource-variable/newsreader": "^5.1.0",
+    "@supabase/supabase-js": "2.119.2",
     "astro": "^5.1.0",
     "typescript": "^5.7.2"
   }
