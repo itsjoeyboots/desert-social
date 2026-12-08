@@ -8,7 +8,6 @@ callout on a policy page) and never guesses. Updated: 2026-12-08.
 
 | # | Decision or input | Where it shows up | Blocks |
 |---|---|---|---|
-| 3 | **Email sending (Resend).** The domain is connected. Three dashboard steps are left, done by you so the key stays only in Resend and Supabase: (1) a Resend key in the Supabase function secrets as `RESEND_API_KEY`; (2) a Resend webhook to `https://morrbqpugsjgqrvqijqv.supabase.co/functions/v1/resend-webhook` (delivered, bounced, complained), with its signing secret saved as `RESEND_WEBHOOK_SECRET`; (3) Supabase custom SMTP: `smtp.resend.com`, port 465, user `resend`, the key as password, sender `info@desertsocialaz.com`. | Every email to members and guests; password resets | Emails reaching anyone but the team |
 | 15 | **Mailing address for club news.** The law requires a postal address at the bottom of marketing email. A P.O. box is fine. | Club news footer | Sending club news (confirmations don't need it) |
 
 ## Needs the owner (copy and policy)
@@ -30,8 +29,12 @@ callout on a policy page) and never guesses. Updated: 2026-12-08.
 
 - **Revoke the Supabase access token** used for this build. It was pasted in chat, so it shouldn't outlive the work. Open https://supabase.com/dashboard/account/tokens and choose **Revoke** next to it.
 - Re-check that only the expected people have team roles (admin → Team).
+- **Swap the Resend key for a sending-only one.** The key in the Supabase function secrets (`RESEND_API_KEY`) has full access because it was used to create the delivery webhook. Make a new key in Resend (API Keys → **Create API Key**, permission **Sending access**, domain desertsocialaz.com), paste it over `RESEND_API_KEY` in Supabase (Edge Functions → Secrets), then delete the old full-access key in Resend.
+- **Older Resend key.** Team alerts (new form, payment problem) still use the key saved in Supabase Vault (`resend_api_key`). Keep that key in Resend until the alerts move to the new sender.
 
 ## Resolved
+
+- Email sending (Resend): domain verified (8 December 2026). Emails come from `info@desertsocialaz.com`; delivery reports, bounces and complaints are recorded; team password resets go through the club's sender (Supabase "Send Email" hook → `auth-email`). Test mode until launch.
 
 - Your team login: created by you, made the owner on 8 December 2026. First sign-in at `desertsocialaz.com/admin/sign-in/` after launch, with an authenticator app.
 

@@ -46,7 +46,8 @@ No member or applicant accounts are planned yet (spec 13.1: "if accounts are imp
 | Endpoint | Now | Planned |
 | --- | --- | --- |
 | Stripe → our server | **None** | `https://morrbqpugsjgqrvqijqv.supabase.co/functions/v1/stripe-webhook` (Edge Function, signature-verified, idempotent) |
-| Resend → our server | `…/functions/v1/resend-webhook` (Svix signature): delivered, bounced, complained | Built (phase 7); the webhook is created in Resend once the domain is verified |
+| Resend → our server | `…/functions/v1/resend-webhook` (Svix signature): delivered, bounced, complained | Live; webhook created in Resend 8 December 2026 |
+| Supabase Auth → our server | `…/functions/v1/auth-email` (Standard Webhooks signature): team password reset, invitation, sign-in link, security notices | Live ("Send Email" hook) |
 | Database → our server | `…/functions/v1/send-email` (worker secret): sends queued email | Built (phase 7) |
 | Mail apps and `/preferences/` → our server | `…/functions/v1/unsubscribe` (signed token): one-click unsubscribe, preferences | Built (phase 7) |
 

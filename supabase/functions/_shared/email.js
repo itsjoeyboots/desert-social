@@ -186,6 +186,15 @@ export function render(job, settings, links) {
       ]
     : [`Desert Social Club · ${site.replace(/^https?:\/\//, '')}`, `Email preferences: ${links.preferences}`];
 
+  const headers = news && links.oneClick
+    ? { 'List-Unsubscribe': `<${links.oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+    : {};
+
+  return { subject: subject.slice(0, 200), ...wrap(subject, blocks, footer), headers };
+}
+
+// The club layout around a list of blocks, as HTML and plain text.
+function wrap(subject, blocks, footer) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}"><tr><td align="center" style="padding:24px 12px">
@@ -200,10 +209,87 @@ ${footer
 </td></tr></table></td></tr></table></body></html>`;
 
   const text = [...blocks.map(blockText), 'Desert Social Club', '', '—', ...footer].join('\n\n');
+  return { html, text };
+}
 
-  const headers = news && links.oneClick
-    ? { 'List-Unsubscribe': `<${links.oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
-    : {};
+// ── Team sign-in emails (Supabase Auth's "Send Email" hook) ───────────────
+// d: { email, link, code }. Only the team has sign-in accounts.
+const IGNORE = 'If you didn’t ask for this, you can ignore this email. Nothing changes unless the link is used.';
+const AUTH = {
+  recovery: (d) => ({
+    subject: 'Reset your Desert Social Club password',
+    blocks: [
+      { p: `Someone asked to reset the team sign-in password for ${d.email}.` },
+      { button: { label: 'Choose a new password', url: d.link } },
+      { note: `The link works once and expires soon. ${IGNORE}` },
+    ],
+  }),
+  magiclink: (d) => ({
+    subject: 'Your Desert Social Club sign-in link',
+    blocks: [
+      { p: `Here’s the sign-in link you asked for (${d.email}).` },
+      { button: { label: 'Sign in', url: d.link } },
+      { note: `The link works once and expires soon. ${IGNORE}` },
+    ],
+  }),
+  invite: (d) => ({
+    subject: 'You’re invited to the Desert Social Club team',
+    blocks: [
+      { p: `You’ve been added to the Desert Social Club team sign-in as ${d.email}.` },
+      { button: { label: 'Set up your account', url: d.link } },
+      { note: 'You’ll choose a password and set up an authenticator app. If you weren’t expecting this, reply and let us know.' },
+    ],
+  }),
+  signup: (d) => ({
+    subject: 'Confirm your email for Desert Social Club',
+    blocks: [
+      { p: `Please confirm ${d.email} for the Desert Social Club team sign-in.` },
+      { button: { label: 'Confirm my email', url: d.link } },
+      { note: IGNORE },
+    ],
+  }),
+  reauthentication: (d) => ({
+    subject: 'Your Desert Social Club confirmation code',
+    blocks: [
+      { p: 'Enter this code to confirm it’s you:' },
+      { rows: [['Code', d.code]] },
+      { note: IGNORE },
+    ],
+  }),
+};
+AUTH.email = AUTH.signup;
+const NOTICE = {
+  password_changed_notification: 'Your password was changed.',
+  email_changed_notification: 'The email address on your account was changed.',
+  phone_changed_notification: 'The phone number on your account was changed.',
+  identity_linked_notification: 'A new sign-in method was linked to your account.',
+  identity_unlinked_notification: 'A sign-in method was removed from your account.',
+  mfa_factor_enrolled_notification: 'A new authenticator was added to your account.',
+  mfa_factor_unenrolled_notification: 'An authenticator was removed from your account.',
+};
+export const AUTH_ACTIONS = [...Object.keys(AUTH), ...Object.keys(NOTICE)];
 
-  return { subject: subject.slice(0, 200), html, text, headers };
+/**
+ * A team sign-in email.
+ * @param {string} action  email_data.email_action_type from Supabase
+ * @param {{ email: string, link?: string, code?: string }} d
+ * @returns {{subject: string, html: string, text: string}}
+ */
+export function renderAuth(action, d, settings) {
+  const site = String(settings.site_url ?? 'https://desertsocialaz.com').replace(/\/$/, '');
+  let made;
+  if (AUTH[action]) made = AUTH[action](d);
+  else if (NOTICE[action] || /_notification$/.test(String(action)))
+    made = {
+      subject: 'A change to your Desert Social Club sign-in',
+      blocks: [
+        { p: `${NOTICE[action] ?? 'A security setting on your account changed.'} (${d.email})` },
+        { note: 'If this was you, there’s nothing to do. If it wasn’t, reply to this email right away.' },
+      ],
+    };
+  else throw new Error(`unsupported email type ${action}`);
+  if (made.blocks.some((b) => (b.button && !/^https:\/\//.test(b.button.url ?? '')) || (b.rows && !b.rows[0][1])))
+    throw new Error(`missing link or code for ${action}`);
+  const footer = [`Desert Social Club · ${site.replace(/^https?:\/\//, '')}`, 'Sent because of a request on the club’s team sign-in.'];
+  return { subject: made.subject, ...wrap(made.subject, made.blocks, footer) };
 }

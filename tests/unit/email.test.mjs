@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeToken, readToken } from '../../supabase/functions/_shared/token.js';
 import { signSvix, verifySvix } from '../../supabase/functions/_shared/svix.js';
-import { render, TEMPLATE_NAMES } from '../../supabase/functions/_shared/email.js';
+import { render, renderAuth, TEMPLATE_NAMES, AUTH_ACTIONS } from '../../supabase/functions/_shared/email.js';
 import { runWorker, buildMessage } from '../../supabase/functions/_shared/worker.js';
-import { unsubscribeHandler, deliveryHandler } from '../../supabase/functions/_shared/handlers.js';
+import { unsubscribeHandler, deliveryHandler, authEmailHandler } from '../../supabase/functions/_shared/handlers.js';
 
 const SECRET = 'unsub-test-secret';
 const ID = '3f2c8a8e-1b2c-4d5e-8f90-123456789abc';
@@ -226,4 +226,59 @@ test('delivery reports: signed ones are recorded, others change nothing', async 
   const other = JSON.stringify({ type: 'email.opened', data: { email_id: 're_1' } });
   const ignored = await h(new Request('https://f', { method: 'POST', headers: { 'svix-id': 'm', 'svix-timestamp': ts, 'svix-signature': await signSvix(other, 'm', ts, WHSEC) }, body: other }));
   assert.deepEqual(await ignored.json(), { ignored: true });
+});
+
+// ── team sign-in emails (Supabase "Send Email" hook) ─────────────────────
+const HOOK = 'v1,whsec_' + Buffer.from('auth-hook-test-secret-32-bytes!!').toString('base64');
+const authSettings = { from: 'Desert Social Club <info@desertsocialaz.com>', reply_to: 'info@desertsocialaz.com', site_url: 'https://desertsocialaz.com' };
+
+test('every team sign-in email renders; a code-only email shows the code', () => {
+  for (const action of AUTH_ACTIONS) {
+    const m = renderAuth(action, { email: 'jo@example.com', link: 'https://x.supabase.co/auth/v1/verify?token=t&type=' + action, code: '123456' }, authSettings);
+    assert.ok(m.subject.length > 3, action);
+    assert.match(m.html, /^<!doctype html>/, action);
+    assert.ok(!/undefined|null|\[object/.test(m.text + m.html), `${action} leaks a missing value`);
+  }
+  assert.ok(renderAuth('reauthentication', { email: 'jo@example.com', code: '654321' }, authSettings).text.includes('654321'));
+  assert.throws(() => renderAuth('email_change', { email: 'jo@example.com', link: 'https://x' }, authSettings), /unsupported/);
+  assert.throws(() => renderAuth('recovery', { email: 'jo@example.com' }, authSettings), /missing link/);
+  const evil = renderAuth('recovery', { email: '<b>jo</b>@example.com', link: 'https://x/?a="><script>' }, authSettings);
+  assert.ok(!evil.html.includes('<script>') && !evil.html.includes('<b>jo'), 'escaped');
+});
+
+async function hookCall(handler, payload, { secret = HOOK, id = 'msg_a1', ts = String(Math.floor(Date.now() / 1000)), signature } = {}) {
+  const body = JSON.stringify(payload);
+  const sig = signature ?? (await signSvix(body, id, ts, secret.replace(/^v1,/, '')));
+  return handler(new Request('https://f/auth-email', { method: 'POST', headers: { 'webhook-id': id, 'webhook-timestamp': ts, 'webhook-signature': sig }, body }));
+}
+
+test('password reset: a signed request sends one email with the right link', async () => {
+  const sent = [];
+  const h = authEmailHandler({ secret: HOOK, settings: authSettings, supabaseUrl: 'https://ref.supabase.co/', send: async (m, id) => (sent.push([m, id]), { status: 200, body: { id: 're_1' } }) });
+  const payload = { user: { email: 'owner@example.com' }, email_data: { email_action_type: 'recovery', token: '111222', token_hash: 'pkce_abc+/=', redirect_to: 'https://desertsocialaz.com/admin/reset/', site_url: 'https://desertsocialaz.com' } };
+  const res = await hookCall(h, payload);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {});
+  assert.equal(sent.length, 1);
+  const [m, id] = sent[0];
+  assert.deepEqual([m.from, m.to, m.reply_to, id], ['Desert Social Club <info@desertsocialaz.com>', ['owner@example.com'], 'info@desertsocialaz.com', 'auth-msg_a1']);
+  assert.ok(m.text.includes('https://ref.supabase.co/auth/v1/verify?token=pkce_abc%2B%2F%3D&type=recovery&redirect_to=https%3A%2F%2Fdesertsocialaz.com%2Fadmin%2Freset%2F'), m.text);
+});
+
+test('the hook refuses forged, stale and unsupported requests, and reports a failed send', async () => {
+  let sends = 0;
+  const ok = async () => (sends++, { status: 200, body: {} });
+  const h = authEmailHandler({ secret: HOOK, settings: authSettings, supabaseUrl: 'https://ref.supabase.co', send: ok });
+  const payload = { user: { email: 'owner@example.com' }, email_data: { email_action_type: 'recovery', token_hash: 'h', redirect_to: 'https://desertsocialaz.com/admin/reset/' } };
+  assert.equal((await hookCall(h, payload, { signature: 'v1,AAAA' })).status, 401, 'forged');
+  assert.equal((await hookCall(h, payload, { secret: 'v1,whsec_' + Buffer.from('another-secret').toString('base64') })).status, 401, 'other secret');
+  assert.equal((await hookCall(h, payload, { ts: String(Math.floor(Date.now() / 1000) - 3600) })).status, 401, 'stale');
+  const change = await hookCall(h, { user: { email: 'owner@example.com' }, email_data: { email_action_type: 'email_change', token_hash: 'h' } });
+  assert.equal(change.status, 400);
+  assert.match((await change.json()).error.message, /unsupported/);
+  assert.equal(sends, 0, 'nothing sent');
+  const down = authEmailHandler({ secret: HOOK, settings: authSettings, supabaseUrl: 'https://ref.supabase.co', send: async () => ({ status: 500, body: {} }) });
+  const res = await hookCall(down, payload);
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).error.http_code, 502);
 });

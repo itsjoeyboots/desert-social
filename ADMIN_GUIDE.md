@@ -57,7 +57,7 @@ Files open in Excel, Numbers or Google Sheets. Treat them as private: they conta
 1. In Supabase, open **Authentication → Users**: https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/users
 2. Choose **Add user → Create new user**. Enter their email and a temporary password, leave **Auto Confirm User** on, and choose **Create user**. (Sign-up from the website is switched off, so this is the only way in.)
 3. In the admin, open **Team**, enter their email, pick a role and choose **Give access**.
-4. Send them the temporary password privately, not in the same message as the email address. They set up their authenticator the first time they sign in. Ask them to change the password under **Forgot your password?** once email sending is connected (see OPEN_DECISIONS #3).
+4. Send them the temporary password privately, not in the same message as the email address. They set up their authenticator the first time they sign in. Ask them to change it under **Forgot your password?** on the sign-in page.
 
 To remove someone, choose **Remove** on the Team screen. They lose access straight away. The last owner can't be removed.
 
@@ -84,7 +84,7 @@ Each person's page under **People** lists every email in their timeline, with it
 
 **"That code didn't work."** Use the newest code in the app. Check the phone's clock is set automatically. If you switched between Wi-Fi and mobile data mid-sign-in, start again: the code request and the code must come from the same connection.
 
-**Forgot password.** Type your email on the sign-in page, then choose **Forgot your password?**. Until the club's own sending domain is verified in Resend and connected to Supabase Auth, Supabase's built-in sender only delivers to people on the Supabase project's team, at most 2 emails an hour. If the email doesn't arrive, ask Claude or the owner to reset it.
+**Forgot password.** Type your email on the sign-in page, then choose **Forgot your password?**. The reset email comes from info@desertsocialaz.com within a minute; the link works once, for an hour. At most 30 sign-in emails go out an hour for the whole team. If it doesn't arrive, check spam, then ask the owner.
 
 **Lost or replaced phone.** Ask the owner. With the owner's approval, Claude clears that person's authenticator in Supabase. They then set up a new one at their next sign-in.
 

@@ -1,8 +1,9 @@
-// Request handlers for the unsubscribe and resend-webhook Edge Functions.
+// Request handlers for the unsubscribe, resend-webhook and auth-email Edge Functions.
 // Standard Request/Response only, so the Node tests and the admin/e2e
 // preview call exactly this code.
 import { readToken } from './token.js';
 import { verifySvix } from './svix.js';
+import { renderAuth } from './email.js';
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -94,5 +95,56 @@ export function deliveryHandler({ secret, rpc }) {
       console.error('email_event failed', id, String(err?.message ?? err));
       return json({ error: 'could not record; Resend will retry' }, 500);
     }
+  };
+}
+
+/**
+ * auth-email: Supabase Auth's "Send Email" hook. Supabase signs each call
+ * (Standard Webhooks: webhook-id, webhook-timestamp, webhook-signature;
+ * secret "v1,whsec_…") and waits for the answer: {} when sent, or
+ * { error: { http_code, message } }, which Supabase shows as the failure.
+ *   send(message, id) → { status, body } from Resend POST /emails
+ */
+export function authEmailHandler({ secret, send, settings, supabaseUrl }) {
+  const fail = (http_code, message) => json({ error: { http_code, message } }, http_code);
+  return async (req) => {
+    if (req.method !== 'POST') return fail(405, 'method not allowed');
+    const raw = await req.text();
+    const id = req.headers.get('webhook-id');
+    const check = await verifySvix(
+      raw,
+      { id, timestamp: req.headers.get('webhook-timestamp'), signature: req.headers.get('webhook-signature') },
+      String(secret ?? '').replace(/^v1,/, ''),
+    );
+    if (!check.valid) return fail(401, check.reason);
+    let body;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return fail(400, 'invalid JSON');
+    }
+    const to = body?.user?.email;
+    const d = body?.email_data ?? {};
+    const action = d.email_action_type;
+    if (!to || !action) return fail(400, 'missing user email or email type');
+    const link = d.token_hash
+      ? `${String(supabaseUrl).replace(/\/$/, '')}/auth/v1/verify?token=${encodeURIComponent(d.token_hash)}&type=${encodeURIComponent(action)}&redirect_to=${encodeURIComponent(d.redirect_to || d.site_url || settings.site_url)}`
+      : undefined;
+    let m;
+    try {
+      m = renderAuth(action, { email: to, link, code: d.token }, settings);
+    } catch (err) {
+      console.error('auth-email: not sent', action, String(err?.message ?? err));
+      return fail(400, String(err?.message ?? err));
+    }
+    const res = await send(
+      { from: settings.from, to: [to], reply_to: settings.reply_to, subject: m.subject, html: m.html, text: m.text, tags: [{ name: 'template', value: `auth_${action}` }] },
+      `auth-${id}`,
+    );
+    if (res.status >= 300) {
+      console.error('auth-email: Resend refused', res.status, res.body?.name ?? '', res.body?.message ?? '');
+      return fail(502, 'The email could not be sent. Try again in a minute.');
+    }
+    return json({});
   };
 }

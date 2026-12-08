@@ -105,6 +105,16 @@ To undo, change them back in **Authentication → Sign In / Providers** and **UR
 
 The public site doesn't use Supabase Auth, so none of these affect visitors.
 
+### Email sending (connected 8 December 2026)
+
+| Change | Undo |
+|---|---|
+| Sender `Desert Social Club <info@desertsocialaz.com>` (`app_private.email_settings.from_address`) | `update app_private.email_settings set from_address = 'Desert Social Club <onboarding@resend.dev>';` |
+| Auth "Send Email" hook → `auth-email` function (team password resets, invitations) | Authentication → Auth Hooks: turn off **Send Email** (https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/hooks). Supabase's built-in sender takes over again (team members of the Supabase project only, 2 an hour). |
+| Sign-in email limit 2 → 30 an hour | Authentication → Rate Limits |
+| Resend webhook to `…/functions/v1/resend-webhook` | Delete it on Resend's Webhooks page; delivery statuses then stop updating (emails still send). |
+| DNS: `resend._domainkey` TXT and `send` CNAME at GoDaddy | Delete those two records. Email from the site then stops passing checks; Microsoft 365 mail is unaffected. |
+
 **Lost authenticator (team member).** With the owner's approval, run this in the SQL Editor:
 ```sql
 delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'them@example.com');

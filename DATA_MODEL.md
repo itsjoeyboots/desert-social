@@ -27,7 +27,15 @@ Migration 008 (email) went live the same evening, the same way, in **test mode**
   - forged unsubscribe links are refused;
   - only the club's site may call the preferences endpoint from a browser.
 - The owner connected desertsocialaz.com in Resend (DKIM at `resend._domainkey`; `send` points to Resend's sending service). Emails now go from `Desert Social Club <info@desertsocialaz.com>` (`app_private.email_settings.from_address`; to undo, set it back to `Desert Social Club <onboarding@resend.dev>`).
-- Still waiting on the owner: the Resend key for the sender, the delivery webhook, sign-in emails through Resend, and the mailing address (OPEN_DECISIONS #3 and #15).
+- Connected the same night:
+  - the Resend key, saved by the owner as a function secret
+  - the delivery webhook (created by a one-time setup function, since deleted)
+  - team sign-in emails through the `auth-email` function (Supabase "Send Email" hook)
+- Live checks:
+  - a test club news email to the owner went **sent → delivered**
+  - a password reset was accepted and sent
+  - forged hook and delivery calls are refused
+- Still waiting on the owner: the mailing address for club news (OPEN_DECISIONS #15).
 
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 
