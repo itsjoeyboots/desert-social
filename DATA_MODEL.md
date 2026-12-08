@@ -19,6 +19,15 @@ Migrations 006 (the Stripe webhook) and 007 (the team admin) followed on the sam
 
 The account was then deleted. Supabase Auth was also locked down: website sign-up is off, and passwords need 12 or more characters.
 
+Migration 008 (email) went live the same evening, the same way, in **test mode**:
+- Emails only reach team members until launch day (`select app_private.email_go_live();`).
+- The three functions (`send-email`, `unsubscribe`, `resend-webhook`) are deployed. Checks on the live project:
+  - the sender refuses a request without the worker secret;
+  - the database can wake it, and it answers "not configured" until it is given the Resend key;
+  - forged unsubscribe links are refused;
+  - only the club's site may call the preferences endpoint from a browser.
+- Still waiting on the owner: the Resend domain, the delivery webhook, the Resend key for the sender, sign-in emails through Resend, and the mailing address (OPEN_DECISIONS #3 and #15).
+
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 
 ## Rules (spec 11.1)
@@ -65,7 +74,8 @@ The live database never had `event_rsvps` or the sponsor `package` column (those
 |---|---|
 | `form_submissions` | Every new-site submission as received: form, source, page, campaign tags, payload, consent version and the record it created. `idempotency_key` is unique, so a browser retry is stored once. |
 | `suppressions` | Addresses we must not email: unsubscribed, bounced, complained or manual. A fresh opt-in lifts an unsubscribe, never a bounce or complaint. |
-| `communications` | Every email we send a contact: template, provider id, delivery status |
+| `communications` | Every email we send or decided not to send: template, kind (transactional, marketing, internal), status (queued, sent, delivered, bounced, complained, failed, suppressed) and why, Resend's id. `payload` holds ids only; the words are written fresh when it's sent. `dedupe_key` means each email is queued once. |
+| `broadcasts` | Club news a team member sent: subject, text, group, how many it went to (tests are marked). |
 | `audit_logs` | Who did what in the admin. Append-only: rows can't be edited, and deletion only happens through the retention purge. |
 | `staff_roles` | owner, admin, crm_manager, event_staff (spec 13.1). A role only counts when the person signed in with a second factor (`app_private.staff_role()`). |
 | `analytics_events` | The spec 18.2 event names with the page and source. Nothing personal. |
@@ -172,6 +182,21 @@ The very first owner is set once by hand with `app_private.bootstrap_owner(email
 | `apply_subscription()`, `alert_admin()`, `unix_ts()` | Webhook helpers |
 | `require_staff()`, `audit()`, `bootstrap_owner()`, `full_name()` | Admin helpers |
 | `tag_contact()`, `clean()`, `normalize_email()`, `check_*()` | Helpers |
+| `email_settings` (table), `queue_email()`, `queue_event_emails()`, `email_data()`, `segment_ids()`, `kick_email_worker()`, `email_sweep()` | Email (migration 008) |
+| `email_go_live()` | Launch day: sets aside anything queued before launch, then switches email from test to live |
+
+## Email (migration 008)
+
+| Function | Called by | Does |
+|---|---|---|
+| `email_claim(lim)` | `send-email` (service role only) | Picks queued emails, applies every rule (test mode, suppression, consent, mailing address), returns what to send |
+| `email_result(id, outcome, …)` | `send-email` | sent · retry (up to 5) · deferred (Resend's daily limit, an hour later) · failed |
+| `email_event(provider_id, event)` | `resend-webhook` | delivered · bounced (address blocked) · complained (blocked, club news off) |
+| `email_preferences` / `email_unsubscribe` / `email_resubscribe` | `unsubscribe` | The `/preferences/` page and one-click unsubscribe. Every change writes a consent row and an analytics event. Resubscribing never lifts a bounce or complaint. |
+| `admin_segments()`, `admin_broadcast(…)`, `admin_broadcasts()` | `/admin/news/` (owner, admin) | Groups with counts, a test to yourself or a send (only once live, only with a mailing address), the sent list |
+| `admin_unsubscribe(contact_id)` | People screen (owner, admin, CRM manager) | Someone asked by email: unsubscribe them, logged |
+
+Groups (spec 14.2): everyone who said yes, members (active), waitlist, past attendees, VIP attendees, applicants (optionally by status). Club news only ever goes to the people in a group who said yes and haven't unsubscribed.
 
 ## Indexes (spec 11.3)
 

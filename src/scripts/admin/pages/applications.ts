@@ -71,8 +71,8 @@ function item(a: App): HTMLElement {
       a.status = out.status;
       if (out.membership_link) {
         after.replaceChildren(
-          h('span', {}, 'Approved. Send them the membership link:'),
-          h('a', { class: 'adm-btn', href: welcome(a, out.membership_link) }, 'Email them'),
+          h('span', {}, 'Approved. We’ve emailed them the membership link.'),
+          h('a', { class: 'adm-btn adm-btn--ghost', href: welcome(a, out.membership_link) }, 'Write to them yourself'),
           h('a', { class: 'adm-link', href: out.membership_link, target: '_blank', rel: 'noopener' }, out.membership_link),
         );
       } else {

@@ -36,12 +36,12 @@ import { href } from '../data/site';
   <Field name="heard_from" label="How did you hear about us?" type="select" options={heardFrom} />
 
   <Consent name="standards_ack" required>
-    I’ve read the <a href={href('/standards/')} target="_blank" rel="noopener">community standards</a> and will
-    follow them.
+    {consentText.standards.lead} <a href={href('/standards/')} target="_blank" rel="noopener">{consentText.standards.link}</a>
+    {consentText.standards.tail}
   </Consent>
   <Consent name="consent_privacy" required>
-    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
-    contacted about my application.
+    {consentText.privacy.lead} <a href={href('/privacy/')} target="_blank" rel="noopener">{consentText.privacy.link}</a>
+    {consentText.privacy.tail} {consentText.privacyAbout.membership}.
   </Consent>
   <Consent name="consent_email">{consentText.email}</Consent>
 </Form>

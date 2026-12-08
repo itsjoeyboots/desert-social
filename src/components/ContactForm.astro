@@ -2,7 +2,7 @@
 import Form from './Form.astro';
 import Field from './Field.astro';
 import Consent from './Consent.astro';
-import { contactTopics } from '../data/forms';
+import { contactTopics, consentText } from '../data/forms';
 import { href } from '../data/site';
 ---
 
@@ -19,7 +19,7 @@ import { href } from '../data/site';
   <Field name="topic" label="What’s it about?" type="select" options={contactTopics} required half />
   <Field name="message" label="Message" type="textarea" required maxlength={2000} />
   <Consent name="consent_privacy" required>
-    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
-    contacted about my message.
+    {consentText.privacy.lead} <a href={href('/privacy/')} target="_blank" rel="noopener">{consentText.privacy.link}</a>
+    {consentText.privacy.tail} {consentText.privacyAbout.contact}.
   </Consent>
 </Form>

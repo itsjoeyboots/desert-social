@@ -20,6 +20,7 @@ import { site, href } from '../data/site';
     <li><strong>What you type into a form:</strong> name, email, city, and anything optional you choose to add: phone, Instagram, what you do, your interests and your message.</li>
     <li><strong>Your choices:</strong> whether you agreed to emails, and the exact wording you agreed to, with the date.</li>
     <li><strong>Reservations and membership:</strong> what you reserved, whether you checked in, and your membership status.</li>
+    <li><strong>Emails we send you:</strong> which email it was, when, and whether it was delivered, bounced or reported as spam. Not what you do with it: there are no open or click trackers in our emails.</li>
     <li><strong>Payment references:</strong> Stripe’s IDs for your payment and its status. Card details go straight to Stripe; we never see or store them.</li>
     <li><strong>Where you came from:</strong> the page you signed up on and any campaign tag in the link you followed.</li>
     <li><strong>Spam protection:</strong> a scrambled, one-way code made from the network address a form was sent from. It can’t be turned back into your address.</li>
@@ -28,6 +29,7 @@ import { site, href } from '../data/site';
   <h2>Why we use it</h2>
   <ul>
     <li>To reply to you, review your application or inquiry, and manage your reservation or membership.</li>
+    <li>To send what you asked for: confirmations, decisions on applications, tickets, reminders and receipts.</li>
     <li>To send invitations and club news, only if you said yes, until you unsubscribe.</li>
     <li>To keep the club safe and the forms free of spam.</li>
   </ul>
@@ -57,11 +59,13 @@ import { site, href } from '../data/site';
     <li>Partnership inquiries that went nowhere: deleted after two years.</li>
     <li>Records of payments and refunds: seven years, for tax.</li>
     <li>Records of changes our team makes: two years.</li>
+    <li>The log of emails we sent you: two years. If you unsubscribe or an email bounces, we keep your address on a do-not-email list so we never email it by mistake.</li>
   </ul>
 
   <h2>Your choices</h2>
   <ul>
-    <li>Unsubscribe from any email with the link at the bottom, or on our <a href={href('/preferences/')}>email preferences</a> page.</li>
+    <li>Unsubscribe from club news with the link at the bottom of any of our emails, or the unsubscribe button in your mail app. It takes effect straight away. Emails about something you booked or applied for still come.</li>
+    <li>Changed your mind? The same link lets you subscribe again, or see our <a href={href('/preferences/')}>email preferences</a> page.</li>
     <li>Ask what we hold about you, correct it, or have it deleted: email <a href={`mailto:${site.email}`}>{site.email}</a>. We’ll reply within 30 days.</li>
   </ul>
 </Prose>

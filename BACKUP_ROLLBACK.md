@@ -63,6 +63,7 @@ https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
 
 | Rollback | What it removes | Data lost |
 |---|---|---|
+| `…150000_email.down.sql` | Email: the triggers that queue emails, the sender functions, club news, the scheduled jobs; team alerts go back to the sandbox sender | Club news messages and the email log's extra columns. The log rows, unsubscribes, consents and suppressions stay. Also delete the three Edge Functions (`send-email`, `unsubscribe`, `resend-webhook`) under Edge Functions in Supabase. |
 | `…140000_admin.down.sql` | The admin functions (the `/admin/` pages then show "couldn't load") | None. Staff roles and the audit log stay. |
 | `…130000_stripe_webhook.down.sql` | The Stripe webhook's database side: event log, link map, `stripe_record_event` | The event log only. Payments, tickets and memberships it created stay. Turn the webhook off in Stripe first (below). |
 | `…120400_alerts_v2.down.sql` | Alert emails for new-site forms | None |

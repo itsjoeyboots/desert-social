@@ -31,10 +31,11 @@ The roles are enforced inside the database, not just by hiding buttons.
 |---|---|
 | **Overview** | Counts at a glance: people, waitlist, applications to answer, members, partner leads, new messages, money in, and each upcoming experience's numbers. |
 | **People** | Search by name, email, phone or company. Filter by tag, interest, where they came from, or whether they're on the email list. Open someone to see everything: forms, applications, tickets, payments, consent and staff actions. Tick people to add or remove a tag in one go, or create a new tag. |
-| **Applications** | Start review, ask for more information, approve or decline. The reason and notes are for staff only and are never shown to the applicant. **Approve** gives you the membership payment link and an **Email them** button that opens your email with a message ready to send. (Phase 7 sends this automatically.) |
-| **Experiences** | Ticket numbers per tier. The **door list** of paid and invited guests, with a big Check in button for a phone at the door. **Requests**: invite or decline. Inviting gives you an **Email them** button with the ticket links. |
+| **Applications** | Start review, ask for more information, approve or decline. The reason and notes are for staff only and are never shown to the applicant. **Approve** emails them the membership payment link automatically; **Decline** sends a short, kind note (never your reason). **Write to them yourself** opens your email with a message ready if you want to add something. |
+| **Experiences** | Ticket numbers per tier. The **door list** of paid and invited guests, with a big Check in button for a phone at the door. **Requests**: invite or decline. Inviting emails them the ticket links automatically. |
 | **Partners** | The sponsor pipeline: stage, next step and date, and notes. Marking a lead **Won** tags them Sponsor. |
 | **Messages** | Contact-page messages. Reply from your email, then mark them replied or closed. |
+| **Club news** | Owner and admin. Write to a group (members, waitlist, past attendees, VIP, applicants). Only people who said yes and haven't unsubscribed get it. **Send me a test** first. |
 | **Audit log** | Every change, export and opened record: who, when and what. Entries can't be edited or deleted. |
 | **Team** | Owner only. Give someone a role, change it, or remove it. |
 
@@ -56,15 +57,34 @@ Files open in Excel, Numbers or Google Sheets. Treat them as private: they conta
 1. In Supabase, open **Authentication → Users**: https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/users
 2. Choose **Add user → Create new user**. Enter their email and a temporary password, leave **Auto Confirm User** on, and choose **Create user**. (Sign-up from the website is switched off, so this is the only way in.)
 3. In the admin, open **Team**, enter their email, pick a role and choose **Give access**.
-4. Send them the temporary password privately, not in the same message as the email address. They set up their authenticator the first time they sign in. Ask them to change the password under **Forgot your password?** once email sending is set up (Phase 7).
+4. Send them the temporary password privately, not in the same message as the email address. They set up their authenticator the first time they sign in. Ask them to change the password under **Forgot your password?** once email sending is connected (see OPEN_DECISIONS #3).
 
 To remove someone, choose **Remove** on the Team screen. They lose access straight away. The last owner can't be removed.
+
+## Email
+
+The site sends these by itself, from the club's address, with replies going to info@:
+
+| When | Email |
+|---|---|
+| Someone joins the list | Welcome to the list (once per person) |
+| An application arrives / is approved / is declined | Received · You're in, with the membership link · A kind no (your reason is never included) |
+| A partner inquiry arrives | Thanks, we'll reply |
+| You invite a request | The ticket links |
+| A ticket is bought / a membership starts | Confirmation with the details / Welcome |
+| The day before an experience (9 am) / the day after | Reminder to ticket holders / Thank-you to who checked in |
+
+Each person's page under **People** lists every email in their timeline, with its status. "Suppressed" means it wasn't sent on purpose (not live yet, unsubscribed, or the address bounced).
+
+**Someone asks to stop club news** (by email or in person): open them under **People** and choose **Unsubscribe them**. Emails about things they booked still go.
+
+**Club news** needs the club's mailing address in the footer (the law requires it; a P.O. box is fine). Until the site launches, email is in test mode: only the team receives anything. Resend's free plan sends 100 emails a day, so a big group goes out over a few days.
 
 ## When something goes wrong
 
 **"That code didn't work."** Use the newest code in the app. Check the phone's clock is set automatically. If you switched between Wi-Fi and mobile data mid-sign-in, start again: the code request and the code must come from the same connection.
 
-**Forgot password.** Type your email on the sign-in page, then choose **Forgot your password?**. Until Phase 7 sets up the club's own email sending, Supabase's built-in sender only delivers to people on the Supabase project's team, at most 2 emails an hour. If the email doesn't arrive, ask Claude or the owner to reset it.
+**Forgot password.** Type your email on the sign-in page, then choose **Forgot your password?**. Until the club's own sending domain is verified in Resend and connected to Supabase Auth, Supabase's built-in sender only delivers to people on the Supabase project's team, at most 2 emails an hour. If the email doesn't arrive, ask Claude or the owner to reset it.
 
 **Lost or replaced phone.** Ask the owner. With the owner's approval, Claude clears that person's authenticator in Supabase. They then set up a new one at their next sign-in.
 
@@ -72,7 +92,7 @@ To remove someone, choose **Remove** on the Team screen. They lose access straig
 
 ## The first owner
 
-The very first owner is set by hand, once, because there's nobody yet to give the role. Run this in the SQL Editor with the owner's login email: https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
+Done on 8 December 2026 for the owner's login. The very first owner is set by hand, once, because there's nobody yet to give the role. Run this in the SQL Editor with the owner's login email: https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
 
 ```sql
 select app_private.bootstrap_owner('owner@example.com');

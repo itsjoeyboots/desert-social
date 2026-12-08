@@ -30,8 +30,8 @@ const { event } = Astro.props;
     <span>I’m interested in VIP</span>
   </label>
   <Consent name="consent_privacy" required>
-    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
-    contacted about this experience.
+    {consentText.privacy.lead} <a href={href('/privacy/')} target="_blank" rel="noopener">{consentText.privacy.link}</a>
+    {consentText.privacy.tail} {consentText.privacyAbout.rsvp}.
   </Consent>
   <Consent name="consent_email">{consentText.email}</Consent>
 </Form>

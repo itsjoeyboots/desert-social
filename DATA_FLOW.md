@@ -55,13 +55,36 @@ submit_form_v2()  (legacy submit_form() stays for the old site)
   │  insert consents (text version, timestamp, source)
   │  insert the form record (membership_applications / sponsor_leads / registrations …)
   │  add tags (Waitlist, Applicant, Sponsor Lead …) and interests
-  │  queue communications row (template, status = queued)
-  ▼
-Email: a scheduled job or trigger sends queued messages through Resend
-  │  stores the provider message ID and status
-  │  suppressed or unsubscribed contacts get no marketing
   ▼
 Internal alert to info@ (unchanged trigger)
+```
+
+### Email to the people themselves (migration 008, `supabase/functions/send-email`)
+
+```
+A trigger sees: a form stored · an application approved/declined · a request
+invited · a ticket paid · a membership started · (pg_cron, 9:00 Phoenix) an
+event tomorrow / yesterday · a team member sends club news
+  │  queue_email(): one communications row, ids only, a dedupe key so it's queued once
+  ▼
+pg_net pings send-email (and pg_cron sweeps every 10 minutes)
+  ▼
+email_claim()  decides each row, in the database:
+  │  mode 'test' (until launch): team addresses only; the rest → suppressed
+  │  bounced / complained / blocked by hand → suppressed (every kind of email)
+  │  club news also needs: opted in, not unsubscribed, active, mailing address set
+  ▼
+send-email writes the email (supabase/functions/_shared/email.js), adds the
+person's own unsubscribe link (signed token) and, for club news, one-click
+List-Unsubscribe headers, then sends through Resend (idempotency key = row id)
+  │  email_result(): sent + Resend id · retry (5 tries) · deferred (daily limit) · failed
+  ▼
+Resend → resend-webhook (Svix signature) → email_event(): delivered · bounced
+(blocks the address) · complained (blocks it, ends club news)
+
+Unsubscribe: link → /preferences/?t=… → unsubscribe function → email_unsubscribe()
+  (consent row granted=false, suppression 'unsubscribed', analytics event)
+One-click from the mail app: POST unsubscribe?t=… (RFC 8058), same result.
 ```
 
 ```

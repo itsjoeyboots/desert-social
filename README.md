@@ -45,6 +45,8 @@ The publishable key in `src/data/site.ts` is meant to be public. It can only cal
 
 **Email alerts:** each new submission emails info@desertsocialaz.com through [Resend](https://resend.com). Setup is in `supabase/alerts.sql`: store the Resend API key in Supabase Vault as `resend_api_key`, then run the file. If the key is missing or Resend is down, submissions are still saved; only the email is skipped. Alerts come from `onboarding@resend.dev` until desertsocialaz.com is verified in Resend (that needs DNS records added at GoDaddy).
 
+**Email to members and guests** (phase 7, migration 008): confirmations, decisions, tickets, reminders and club news are queued in the database and sent by the `send-email` Edge Function. See DATA_FLOW.md and ADMIN_GUIDE.md ("Email"). Settings live in `app_private.email_settings` (mode `test` until launch, sender, mailing address). Function secrets: `EMAIL_WORKER_SECRET` (also in Vault as `email_worker_secret`), `UNSUBSCRIBE_SECRET`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`. Keep open and click tracking off in Resend: the privacy policy says there is none.
+
 ## Payments (Stripe)
 
 Everything is paid on Stripe's own pages: no server, no card data on this site. Receipts, refunds, the ticket buyer list, members and sponsors all live in the [Stripe dashboard](https://dashboard.stripe.com).

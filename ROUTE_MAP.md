@@ -17,7 +17,8 @@ Spec 4.3. "Now" is the recovery point (8 Dec 2026). "Planned" routes arrive in l
 | `/thanks/?for=ga\|vip\|membership` | Post-checkout message | noindex, not in sitemap | — | Unchanged |
 | `/404` | Not found | noindex | — | Unchanged |
 | `/terms/`, `/standards/`, `/refunds/`, `/accessibility/` | — | — | — | **Planned** (spec 5.2, 14) |
-| `/preferences/` | — | — | — | **Planned**: unsubscribe and email preferences (noindex) |
+| `/preferences/` | Email preferences; with `?t=` (the link in our emails) it shows and changes that person's club news setting | noindex, not in sitemap | Unsubscribe / subscribe again | Built (phase 7) |
+| `/admin/news/` | Club news to a group (owner, admin) | noindex | Send | Built (phase 7) |
 
 Generated files: `/robots.txt`, `/site.webmanifest`, `/sitemap-index.xml`, `/sitemap-0.xml`, `/og.png`.
 
@@ -45,7 +46,9 @@ No member or applicant accounts are planned yet (spec 13.1: "if accounts are imp
 | Endpoint | Now | Planned |
 | --- | --- | --- |
 | Stripe → our server | **None** | `https://morrbqpugsjgqrvqijqv.supabase.co/functions/v1/stripe-webhook` (Edge Function, signature-verified, idempotent) |
-| Resend → our server | None | Optional later: delivery status into `communications` |
+| Resend → our server | `…/functions/v1/resend-webhook` (Svix signature): delivered, bounced, complained | Built (phase 7); the webhook is created in Resend once the domain is verified |
+| Database → our server | `…/functions/v1/send-email` (worker secret): sends queued email | Built (phase 7) |
+| Mail apps and `/preferences/` → our server | `…/functions/v1/unsubscribe` (signed token): one-click unsubscribe, preferences | Built (phase 7) |
 
 ## Outbound (third-party pages people are sent to)
 

@@ -76,6 +76,8 @@ grant usage on schema test to authenticated;
 grant execute on function test.call_rpc(text, jsonb) to authenticated;
 -- A name that would run code if it were ever put into the page as HTML.
 insert into public.contacts (email, first_name, last_name) values ('xss@example.com', '<img src=x onerror="window.__xss=1">', 'Probe');
+-- Someone on the club news list, for the preferences page.
+insert into public.contacts (email, first_name, email_opt_in, email_opt_in_at) values ('pref@example.com', 'Pat', true, now()), ('ask@example.com', 'Asa', true, now());
 `);
 }
 
@@ -85,6 +87,24 @@ function callRpc(fn, body, claims) {
 set role authenticated;
 select test.call_rpc(:'fn', :'args'::jsonb);`).trim().split('\n').pop();
   return JSON.parse(out);
+}
+
+// The unsubscribe Edge Function's own handler, with the database behind it
+// (as the service role would call it).
+const UNSUB_SECRET = 'e2e-unsubscribe-secret';
+function serviceRpc(fn, args) {
+  const out = JSON.parse(psql(['-At', '-v', `fn=${fn}`, '-v', `args=${JSON.stringify(args)}`, '-f', '-'], `select test.call_rpc(:'fn', :'args'::jsonb);`).trim().split('\n').pop());
+  if ('__err' in out) throw new Error(out.__err);
+  return out.__ok;
+}
+async function fakeFunctions(page) {
+  const { unsubscribeHandler } = await import('../../supabase/functions/_shared/handlers.js');
+  const handle = unsubscribeHandler({ secret: UNSUB_SECRET, rpc: async (fn, args) => serviceRpc(fn, args), siteUrl: BASE, origins: [BASE] });
+  await page.route(`${SUPA}/functions/v1/unsubscribe*`, async (route) => {
+    const req = route.request();
+    const res = await handle(new Request(req.url(), { method: req.method(), headers: req.headers(), body: ['GET', 'OPTIONS'].includes(req.method()) ? undefined : req.postData() }));
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
+  });
 }
 
 // ── stand-in for Supabase Auth ──────────────────────────────────────────
@@ -235,7 +255,14 @@ async function signIn(page, email, { firstTime = true } = {}) {
     await page.click('[data-rows] a[data-open]');
     await page.locator('[data-detail] .adm-timeline').waitFor();
     check((await page.textContent('[data-detail]')).includes('gia@example.com'), 'open a person and see their timeline');
+    check((await page.textContent('[data-detail] .adm-timeline')).includes('Email: welcome to the list'), 'the timeline lists the emails we queued');
     await shot(page, 'person');
+    await page.goto(`${BASE}/admin/contacts/?id=${sql("select id from contacts where email = 'ask@example.com'")}`);
+    await page.locator('[data-detail] .adm-timeline, [data-detail] .adm-muted').first().waitFor();
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-detail] button:has-text("Unsubscribe them")');
+    await page.waitForFunction(() => document.querySelector('[data-detail]')?.textContent?.includes('No: unsubscribed'));
+    check(sql("select source from suppressions where email = 'ask@example.com'") === 'staff', 'the team can unsubscribe someone who asked');
     await page.click('[data-back]');
     await page.fill('input[name=q]', '');
     await page.click('[data-filters] button[type=submit]');
@@ -264,9 +291,11 @@ async function signIn(page, email, { firstTime = true } = {}) {
     await shot(page, 'applications');
     if (await approve.count()) {
       await approve.click();
-      const mail = page.locator('a.adm-btn', { hasText: 'Email them' }).first();
+      const mail = page.locator('a.adm-btn', { hasText: 'Write to them yourself' }).first();
       await mail.waitFor();
-      check(decodeURIComponent(await mail.getAttribute('href')).includes('https://buy.stripe.com/fZu9AVafng7K5QL5Wj8og02'), 'approving offers an email with the membership link');
+      check((await page.textContent('[data-items]')).includes('We’ve emailed them the membership link'), 'approving emails the membership link automatically');
+      check(decodeURIComponent(await mail.getAttribute('href')).includes('https://buy.stripe.com/fZu9AVafng7K5QL5Wj8og02'), 'and offers a written-by-you version too');
+      check(Number(sql("select count(*) from communications where template = 'application_approved'")) >= 1, 'the approval email is queued');
     } else {
       check(false, 'there was an application to approve');
     }
@@ -277,6 +306,23 @@ async function signIn(page, email, { firstTime = true } = {}) {
     await page.goto(`${BASE}/admin/audit/`);
     await page.locator('[data-rows] tr').first().waitFor();
     check((await page.textContent('[data-rows]')).includes('export.applications'), 'the audit log shows the latest actions');
+    // Club news: a test to yourself; the real send waits for launch.
+    await page.goto(`${BASE}/admin/news/`);
+    await page.locator('[data-groups] option').first().waitFor({ state: 'attached' });
+    check((await page.locator('[data-groups] option').count()) === 11, 'club news: eleven groups to choose from');
+    check((await page.textContent('[data-warn]')).includes('test mode'), 'club news says email is in test mode');
+    await page.fill('input[name=subject]', 'Spring plans');
+    await page.fill('textarea[name=body]', 'Hello,\n\nNews soon.');
+    await shot(page, 'news');
+    const tests = Number(sql("select count(*) from communications where template = 'broadcast' and to_email = 'boss@example.com'"));
+    await page.click('[data-test]');
+    await page.waitForFunction(() => document.querySelector('[data-status]')?.textContent?.includes('Test queued'));
+    check(Number(sql("select count(*) from communications where template = 'broadcast' and to_email = 'boss@example.com'")) === tests + 1, 'a test goes to your own email');
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-send]');
+    await page.waitForFunction(() => document.querySelector('[data-status]')?.dataset.tone === 'error');
+    check((await page.textContent('[data-status]')).includes('once the site is live'), 'the real send waits for launch');
+
     await page.click('[data-adm-signout]');
     await page.waitForURL(`${BASE}/admin/sign-in/`);
     check(true, 'sign out');
@@ -285,7 +331,7 @@ async function signIn(page, email, { firstTime = true } = {}) {
     await signIn(page, 'crm@example.com');
     await shot(page, 'overview-crm');
     const nav = await page.textContent('.adm-nav');
-    check(!nav.includes('Audit') && !nav.includes('Team') && nav.includes('People'), 'CRM manager: no Audit log or Team in the menu');
+    check(!nav.includes('Audit') && !nav.includes('Team') && !nav.includes('Club news') && nav.includes('People'), 'CRM manager: no Audit log, Club news or Team in the menu');
     await page.goto(`${BASE}/admin/contacts/`);
     await page.locator('[data-rows] tr').first().waitFor();
     check((await page.locator('.adm-export').count()) === 0, 'CRM manager: no export buttons');
@@ -312,6 +358,28 @@ async function signIn(page, email, { firstTime = true } = {}) {
     check(sql("select count(*) from registrations g join contacts c on c.id = g.contact_id where c.email = 'pia@example.com' and g.checked_in_at is not null") === '1', 'check-in is saved');
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 320, 'no sideways scrolling at 320px');
     check((await page.locator('[data-requests]').count()) === 0, 'door staff do not see requests');
+
+    // Email preferences, from the link in an email (on a phone).
+    await fakeFunctions(page);
+    const { makeToken } = await import('../../supabase/functions/_shared/token.js');
+    const t = await makeToken(sql("select id from contacts where email = 'pref@example.com'"), UNSUB_SECRET);
+    await page.goto(`${BASE}/preferences/?t=${t}`);
+    await page.waitForFunction(() => document.querySelector('[data-prefs-status]')?.textContent?.includes('gets Desert Social Club news'));
+    check((await page.textContent('[data-prefs-status]')).includes('p•••@example.com'), 'preferences: shows a masked address');
+    check(!page.url().includes('t='), 'preferences: the link’s token leaves the address bar');
+    check(await page.locator('[data-prefs-unsubscribe]').isVisible() && !(await page.locator('[data-prefs-resubscribe]').isVisible()), 'preferences: only the button that applies is shown');
+    await shot(page, 'preferences-320');
+    await page.click('[data-prefs-unsubscribe]');
+    await page.waitForFunction(() => document.querySelector('[data-prefs-status]')?.textContent?.startsWith('Done.'));
+    check(sql("select reason || '/' || source from suppressions where email = 'pref@example.com'") === 'unsubscribed/link', 'preferences: unsubscribe works');
+    check(await page.locator('[data-prefs-consent]').isVisible(), 'preferences: subscribing again shows what they agree to');
+    await page.click('[data-prefs-resubscribe]');
+    await page.waitForFunction(() => document.querySelector('[data-prefs-status]')?.textContent?.startsWith('Welcome back.'));
+    check(sql("select count(*) from suppressions where email = 'pref@example.com'") === '0' && sql("select text_version from consents k join contacts c on c.id = k.contact_id where c.email = 'pref@example.com' and k.granted order by k.created_at desc limit 1") === '2026-12-08', 'preferences: subscribe again, with the wording version');
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 320, 'preferences: no sideways scrolling at 320px');
+    await page.goto(`${BASE}/preferences/?t=${t.slice(0, -2)}xx`);
+    await page.waitForFunction(() => document.querySelector('[data-prefs-status]')?.textContent?.includes('doesn’t work'));
+    check(true, 'preferences: a damaged link is refused');
 
     check(errors.length === 0, `no script errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
     check(log.length === 0, `no unexpected auth calls${log.length ? ': ' + log.join(' | ') : ''}`);

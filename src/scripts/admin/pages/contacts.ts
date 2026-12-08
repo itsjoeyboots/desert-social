@@ -129,6 +129,21 @@ const STAFF_ACTIONS: Record<string, string> = {
   'inquiry.replied': 'Message marked replied',
   'inquiry.closed': 'Message closed',
   'inquiry.new': 'Message reopened',
+  'contact.unsubscribe': 'Unsubscribed from club news',
+};
+
+const EMAILS: Record<string, string> = {
+  waitlist_welcome: 'welcome to the list',
+  application_received: 'application received',
+  application_approved: 'application approved',
+  application_declined: 'application declined',
+  sponsor_received: 'partner inquiry received',
+  request_invited: 'invitation to book',
+  ticket_confirmed: 'ticket confirmation',
+  membership_welcome: 'membership welcome',
+  event_reminder: 'reminder the day before',
+  event_thanks: 'thank-you the day after',
+  broadcast: 'club news',
 };
 
 function describe(t: any): [string, string] {
@@ -151,7 +166,7 @@ function describe(t: any): [string, string] {
     case 'consent':
       return [`${label(t.title)} consent ${d.granted ? 'given' : 'withdrawn'}`, `Wording of ${d.version}${d.source ? ` · ${d.source}` : ''}`];
     case 'email':
-      return [`Email: ${label(t.title)}`, label(d.status)];
+      return [`Email: ${EMAILS[t.title] ?? label(t.title)}`, [label(d.status), d.subject].filter(Boolean).join(' · ')];
     case 'staff': {
       const { by, ...rest } = d;
       const extra = Object.entries(rest)
@@ -198,6 +213,18 @@ async function openPerson(id: string): Promise<void> {
     return h('span', { class: 'adm-chip' }, `${t.name} `, x);
   });
 
+  // They asked us (by email or in person) to stop club news.
+  let unsubBtn: HTMLElement | null = null;
+  if (c.email_opt_in && !p.suppressed) {
+    unsubBtn = h('button', { class: 'adm-link', type: 'button' }, 'Unsubscribe them');
+    unsubBtn.addEventListener('click', () => {
+      if (!confirm(`Stop club news to ${c.email}? Confirmations about things they book still go.`)) return;
+      void act(unsubBtn as HTMLButtonElement, status, async () => {
+        await rpc('admin_unsubscribe', { contact_id: c.id });
+        await openPerson(c.id);
+      });
+    });
+  }
   const field = (k: string, v: unknown) => (v ? [h('dt', {}, k), h('dd', {}, String(v))] : []);
   detailView.replaceChildren(
     h('p', {}, h('a', { href: location.pathname, 'data-back': '' }, '← All people')),
@@ -218,8 +245,8 @@ async function openPerson(id: string): Promise<void> {
           ...field('Work', [c.occupation, c.company_name].filter(Boolean).join(', ')),
           ...field('Instagram', c.instagram),
           ...field('First came from', c.source),
-          h('dt', {}, 'Email list'),
-          h('dd', {}, p.suppressed ? `No: ${p.suppressed}` : c.email_opt_in ? `Yes, since ${when(c.email_opt_in_at, false)}` : 'Not opted in'),
+          h('dt', {}, 'Club news'),
+          h('dd', {}, p.suppressed ? `No: ${p.suppressed}` : c.email_opt_in ? `Yes, since ${when(c.email_opt_in_at, false)} ` : 'Not opted in', unsubBtn ?? ''),
           ...field('Interests', p.interests.join(', ')),
           h('dt', {}, 'First seen'),
           h('dd', {}, when(c.first_seen_at)),

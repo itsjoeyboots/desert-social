@@ -1,0 +1,58 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+
+<Admin title="Club news">
+  <p class="adm-status" data-tone="error" data-warn hidden></p>
+  <p>
+    Club news goes only to people who said yes to it and haven’t unsubscribed. Each email carries their own unsubscribe
+    link and the club’s mailing address. Confirmations, tickets and reminders go out on their own; you don’t send
+    those here.
+  </p>
+
+  <form class="adm-news" data-form>
+    <label class="adm-field">
+      <span>Who gets it</span>
+      <select name="group" required data-groups></select>
+    </label>
+    <label class="adm-field">
+      <span>Subject</span>
+      <input name="subject" maxlength="150" required />
+    </label>
+    <label class="adm-field">
+      <span>Message (plain text; leave a blank line between paragraphs)</span>
+      <textarea name="body" rows="12" maxlength="20000" required></textarea>
+    </label>
+    <p class="adm-muted" data-count></p>
+    <div class="adm-actions">
+      <button class="adm-btn adm-btn--ghost" type="button" data-test>Send me a test</button>
+      <button class="adm-btn" type="submit" data-send>Send</button>
+      <span class="adm-status" role="status" data-status></span>
+    </div>
+  </form>
+
+  <h2>Sent</h2>
+  <div class="adm-table-wrap">
+    <table class="adm-table">
+      <thead><tr><th>When</th><th>Subject</th><th>To</th><th>Delivery</th><th>By</th></tr></thead>
+      <tbody data-sent></tbody>
+    </table>
+  </div>
+</Admin>
+
+<style>
+  .adm-news {
+    display: grid;
+    gap: 1rem;
+    max-width: 42rem;
+    margin: 1.5rem 0 2.5rem;
+  }
+  .adm-news input,
+  .adm-news select {
+    width: 100%;
+  }
+</style>
+
+<script>
+  import '../../scripts/admin/pages/news';
+</script>

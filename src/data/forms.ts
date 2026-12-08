@@ -102,10 +102,20 @@ export const contactMethods: Option[] = [
 ];
 
 // Consent wording is versioned: the database stores the version with every
-// consent so we can always show what someone agreed to.
+// consent, so we can always show what someone agreed to. Every consent label
+// on the site is built from this one object. If any wording here changes,
+// change `version` too (tests/unit/consent.test.mjs checks).
 export const consentText = {
   version: '2026-12-08',
   email: 'Email me invitations and club news. I can unsubscribe any time.',
-  privacy: 'I’ve read the privacy policy and agree to be contacted about this request.',
-  standards: 'I’ve read the community standards and will follow them.',
+  // "I’ve read the [privacy policy] and agree to be contacted about <about>."
+  privacy: { lead: 'I’ve read the', link: 'privacy policy', tail: 'and agree to be contacted about' },
+  privacyAbout: {
+    membership: 'my application',
+    contact: 'my message',
+    rsvp: 'this experience',
+    sponsor: 'this inquiry',
+  },
+  // "I’ve read the [community standards] and will follow them."
+  standards: { lead: 'I’ve read the', link: 'community standards', tail: 'and will follow them.' },
 };

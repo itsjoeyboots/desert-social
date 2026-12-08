@@ -90,7 +90,7 @@ function requests(): void {
           if (!out) return;
           r.status = out.status;
           if (out.links?.length) {
-            after.replaceChildren(h('span', {}, 'Invited. Send them the ticket links:'), h('a', { class: 'adm-btn', href: inviteEmail(r, out.links) }, 'Email them'));
+            after.replaceChildren(h('span', {}, 'Invited. We’ve emailed them the ticket links.'), h('a', { class: 'adm-btn adm-btn--ghost', href: inviteEmail(r, out.links) }, 'Write to them yourself'));
             door();
           } else {
             requests();

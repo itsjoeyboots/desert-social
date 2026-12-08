@@ -379,7 +379,7 @@ begin
     if has_function_privilege('anon', fn.oid, 'execute') then raise exception 'FAIL anon can run %', fn.proname; end if;
     if not has_function_privilege('authenticated', fn.oid, 'execute') then raise exception 'FAIL staff cannot run %', fn.proname; end if;
   end loop;
-  perform test.eq(test.n($q$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\_%'$q$), 22::bigint, '22 admin functions, none open to the public key');
+  perform test.eq(test.n($q$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\_%'$q$), 26::bigint, '26 admin functions, none open to the public key');
   perform test.eq(test.as_anon('select public.admin_me()') like 'permission denied%', true, 'the public key cannot call the admin');
   perform test.eq(test.as_user(nobody, 'aal2', 'public.admin_me()'), 'ERR: not_authorized', 'a signed-in non-staff user is refused');
   perform test.eq(test.as_user(boss, 'aal1', 'public.admin_overview()'), 'ERR: not_authorized', 'the owner without the second step is refused');
@@ -503,5 +503,229 @@ begin
     if sqlerrm like 'FAIL%' then raise; end if;
     raise notice 'ok  the first-owner shortcut works only once';
   end;
+end;
+$$;
+
+-- ── Email (migration 008) ───────────────────────────────────────────────
+create or replace function test.q(template text, contact uuid) returns bigint language sql as $$
+  select count(*) from public.communications where template = $1 and contact_id = $2
+$$;
+
+do $$
+declare
+  boss constant text := '00000000-0000-0000-0000-0000000000a1';
+  crm  constant text := '00000000-0000-0000-0000-0000000000a3';
+  r     jsonb;
+  job   jsonb;
+  wen   uuid;
+  mo    uuid;
+  hal   uuid;
+  me    uuid;
+  app   uuid;
+  ev    uuid;
+  tkt   uuid;
+  paid  uuid;
+  invit uuid;
+  mem   uuid;
+  cid   uuid;
+  n     bigint;
+  audits bigint;
+  fn    record;
+begin
+  raise notice '── email: who may call what';
+  for fn in select p.oid, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname like 'email\_%' loop
+    if has_function_privilege('anon', fn.oid, 'execute') or has_function_privilege('authenticated', fn.oid, 'execute') then
+      raise exception 'FAIL the public or a signed-in user can run %', fn.proname;
+    end if;
+    if not has_function_privilege('service_role', fn.oid, 'execute') then raise exception 'FAIL the sender cannot run %', fn.proname; end if;
+  end loop;
+  perform test.eq(test.n($q$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'email\_%'$q$), 6::bigint, '6 sender functions, for the Edge Functions only');
+  perform test.eq(test.as_anon('select public.admin_segments()') like 'permission denied%', true, 'the public key cannot see the groups');
+  perform test.eq(test.as_user(crm, 'aal2', 'public.admin_segments()'), 'ERR: not_authorized', 'CRM manager cannot send club news');
+  perform test.eq((select bool_and(prosrc like '%email_from()%') from pg_proc where proname in ('alert_admin', 'notify_form_submission')), true, 'team alerts use the sender setting');
+  perform test.eq((select mode from app_private.email_settings), 'test', 'starts in test mode');
+
+  raise notice '── email: what gets queued, once';
+  perform test.eq(test.submit('waitlist', '{"first_name":"Wen","last_name":"Ho","email":"wen@example.com","city":"Mesa","consent_email":true}', '10.20.0.1'), '{"ok": true}'::jsonb, 'waitlist sign-up');
+  select id into wen from public.contacts where email = 'wen@example.com';
+  perform test.submit('waitlist', '{"first_name":"Wen","last_name":"Ho","email":"wen@example.com","city":"Mesa","consent_email":true}', '10.20.0.2');
+  perform test.eq(test.q('waitlist_welcome', wen), 1::bigint, 'one welcome, however often they sign up');
+  perform test.eq((select kind || '|' || status || '|' || payload::text from public.communications where contact_id = wen), 'transactional|queued|{}', 'queued as a confirmation, ids only');
+
+  perform test.submit('membership', '{"first_name":"Mo","last_name":"Diaz","email":"mo@example.com","city":"Tempe","reason":"I want to meet people outside of work.","interests":["golf"],"standards_ack":true,"consent_privacy":true,"consent_email":true}', '10.20.0.3');
+  select id into mo from public.contacts where email = 'mo@example.com';
+  select id into app from public.applications where contact_id = mo;
+  perform test.eq((select payload->>'application_id' from public.communications where contact_id = mo and template = 'application_received'), app::text, 'application received, with its id');
+  update public.applications set status = 'reviewing' where id = app;
+  perform test.eq(test.n('select 1 from public.communications where contact_id = ''' || mo || ''''), 1::bigint, 'reviewing sends nothing');
+  update public.applications set status = 'approved' where id = app;
+  update public.applications set status = 'reviewing' where id = app;
+  update public.applications set status = 'approved' where id = app;
+  perform test.eq(test.q('application_approved', mo), 1::bigint, 'approval email once, even if approved twice');
+  perform test.eq(test.n($q$select 1 from public.communications c join public.applications a on a.id = (c.payload->>'application_id')::uuid where a.legacy_id is not null and c.template = 'application_received'$q$), 0::bigint, 'no "received" email for applications copied from the original site');
+
+  perform test.submit('sponsor', '{"company":"Mesa Motors","industry":"automotive","first_name":"Hal","last_name":"Diaz","email":"hal@example.com","tier_interest":"event","scope":"event","goals":"Meet drivers who like old cars.","consent_privacy":true}', '10.20.0.4');
+  select id into hal from public.contacts where email = 'hal@example.com';
+  perform test.eq((select count(*) from public.communications where template = 'sponsor_received'
+                     and payload->>'sponsor_lead_id' = (select id::text from public.sponsor_leads where organization = 'Mesa Motors')), 1::bigint, 'sponsor inquiry received, per inquiry');
+
+  select id into ev from public.events where slug = 'sunset-social';
+  select id into tkt from public.ticket_types where event_id = ev and code = 'ga';
+  update public.events set status = 'on_sale', venue_name = 'Rooftop 9', venue_visibility = 'after_reservation',
+         starts_at = ((now() at time zone 'America/Phoenix')::date + 1 + time '18:00') at time zone 'America/Phoenix',
+         ends_at = ((now() at time zone 'America/Phoenix')::date + 1 + time '21:00') at time zone 'America/Phoenix'
+   where id = ev;
+  insert into public.registrations (event_id, contact_id, ticket_type_id, kind, status) values (ev, wen, tkt, 'ticket', 'paid') returning id into paid;
+  perform test.eq(test.q('ticket_confirmed', wen), 1::bigint, 'ticket confirmation');
+  insert into public.registrations (event_id, contact_id, kind, status) values (ev, mo, 'request', 'requested') returning id into invit;
+  update public.registrations set status = 'invited' where id = invit;
+  update public.registrations set status = 'invited' where id = invit;
+  perform test.eq(test.q('request_invited', mo), 1::bigint, 'invitation to buy, once');
+  insert into public.memberships (contact_id, status) values (mo, 'active') returning id into mem;
+  perform test.eq(test.q('membership_welcome', mo), 1::bigint, 'membership welcome');
+
+  n := test.n(format($q$select 1 from public.registrations where event_id = %L and status = 'paid'$q$, ev));
+  perform test.eq(app_private.queue_event_emails()::bigint, n, 'the day before: a reminder to each paid ticket (' || n || ')');
+  perform test.eq(test.q('event_reminder', mo), 0::bigint, 'none for an invitation not yet bought');
+  perform test.eq(app_private.queue_event_emails(), 0, 'and not twice');
+  update public.registrations set checked_in_at = now() where id = paid;
+  n := test.n(format($q$select 1 from public.registrations where event_id = %L and checked_in_at is not null$q$, ev));
+  perform test.eq(app_private.queue_event_emails((now() at time zone 'America/Phoenix')::date + 2)::bigint, n, 'the day after: a thank-you to each person who came');
+
+  raise notice '── email: who it goes to (test mode)';
+  insert into public.contacts (email, first_name) values ('boss@example.com', 'Bo') returning id into me;
+  perform app_private.queue_email(me, 'waitlist_welcome', 'transactional', '{}', 'test-boss');
+  r := public.email_claim(100);
+  perform test.eq((select count(*) from jsonb_array_elements(r->'jobs')), 1::bigint, 'only the team gets email before launch');
+  perform test.eq(r->'jobs'->0->>'to', 'boss@example.com', 'the team member');
+  perform test.eq(test.n($q$select 1 from public.communications where status = 'queued' and claimed_at is null$q$), 0::bigint, 'every queued email was decided');
+  perform test.eq((select error from public.communications where contact_id = wen and template = 'waitlist_welcome'), 'Not live yet: only the team gets email', 'the rest are logged with the reason');
+  perform test.eq((select status from public.communications where contact_id = wen and template = 'waitlist_welcome'), 'suppressed', 'as suppressed');
+  perform test.eq((public.email_claim(100)->'jobs'), '[]'::jsonb, 'a claimed email is not handed out twice');
+
+  raise notice '── email: what it says (live mode)';
+  update app_private.email_settings set mode = 'live';
+  update public.communications set status = 'queued', error = null, claimed_at = null, attempts = 0
+   where template in ('ticket_confirmed', 'request_invited', 'application_approved', 'event_reminder');
+  r := public.email_claim(100);
+  select j into job from jsonb_array_elements(r->'jobs') j where j->>'template' = 'ticket_confirmed' and (j->>'contact_id')::uuid = wen;
+  perform test.eq(job->'data'->'event'->>'venue', 'Rooftop 9', 'a ticket shows the venue');
+  perform test.eq(job->'data'->'event'->>'when' like '%6:00 PM–9:00 PM', true, 'time in Phoenix: ' || (job->'data'->'event'->>'when'));
+  perform test.eq(job->'data'->>'ticket', 'General admission', 'and the ticket');
+  select j into job from jsonb_array_elements(r->'jobs') j where j->>'template' = 'request_invited' and (j->>'contact_id')::uuid = mo;
+  perform test.eq(job->'data'->'event' ? 'venue', false, 'an invitation keeps the venue back (after reservation)');
+  perform test.eq(jsonb_array_length(job->'data'->'links'), 2, 'and links both tickets');
+  select j into job from jsonb_array_elements(r->'jobs') j where j->>'template' = 'application_approved' and (j->>'contact_id')::uuid = mo;
+  perform test.eq(job->'data'->>'membership_link', 'https://buy.stripe.com/fZu9AVafng7K5QL5Wj8og02', 'approval carries the membership link');
+  perform test.eq(job->'data'->>'first_name', 'Mo', 'and their first name');
+  perform test.eq((job->'data')::text like '%reason%', false, 'never the decision reason');
+  perform test.eq(r->'settings'->>'reply_to', 'info@desertsocialaz.com', 'replies go to the club');
+
+  raise notice '── email: results and delivery reports';
+  select (j->>'id')::uuid into cid from jsonb_array_elements(r->'jobs') j where j->>'template' = 'application_approved' and (j->>'contact_id')::uuid = mo;
+  perform test.eq(public.email_result(cid, 'sent', 're_1', 'You’re in'), true, 'sent');
+  perform test.eq((select status || '|' || provider_id || '|' || subject from public.communications where id = cid), 'sent|re_1|You’re in', 'logged with the provider id');
+  perform test.eq(public.email_result(cid, 'failed', null, null, 'late'), false, 'a sent email cannot be changed back');
+  perform test.eq(public.email_event('re_1', 'delivered'), true, 'delivery report');
+  perform test.eq((select status from public.communications where id = cid), 'delivered', 'delivered');
+  perform test.eq(public.email_event('re_unknown', 'delivered'), false, 'unknown ids are ignored');
+
+  select (j->>'id')::uuid into cid from jsonb_array_elements(r->'jobs') j where j->>'template' = 'ticket_confirmed' and (j->>'contact_id')::uuid = wen;
+  perform public.email_result(cid, 'retry', null, null, 'Resend 500');
+  perform test.eq((select status || '|' || attempts from public.communications where id = cid), 'queued|1', 'a failure is retried');
+  perform test.eq(public.email_claim(100)->'jobs', '[]'::jsonb, 'but not straight away');
+  update public.communications set claimed_at = now() - interval '6 minutes', attempts = 5 where id = cid;
+  perform public.email_result(cid, 'retry', null, null, 'Resend 500');
+  perform test.eq((select status from public.communications where id = cid), 'failed', 'and gives up after 5 tries');
+  select (j->>'id')::uuid into cid from jsonb_array_elements(r->'jobs') j where j->>'template' = 'event_reminder' and (j->>'contact_id')::uuid = wen;
+  perform public.email_result(cid, 'deferred', null, null, 'daily limit');
+  perform test.eq((select status || '|' || attempts || '|' || (claimed_at > now() + interval '50 minutes')
+                     from public.communications where id = cid), 'queued|0|true', 'the sending limit waits an hour, without using a try');
+
+  raise notice '── email: unsubscribe and suppression';
+  r := public.email_preferences(wen);
+  perform test.eq(r, '{"found": true, "email": "w•••@example.com", "blocked": false, "subscribed": true}'::jsonb, 'preferences show a masked address');
+  perform test.eq(public.email_preferences(gen_random_uuid()), '{"found": false}'::jsonb, 'unknown person');
+  perform test.eq(public.email_unsubscribe(wen, 'one_click'), '{"ok": true, "changed": true}'::jsonb, 'one-click unsubscribe');
+  perform test.eq(public.email_unsubscribe(wen, 'link'), '{"ok": true, "changed": false}'::jsonb, 'twice is fine');
+  perform test.eq((select email_opt_in from public.contacts where id = wen), false, 'opted out');
+  perform test.eq((select reason || '|' || source from public.suppressions where email = 'wen@example.com'), 'unsubscribed|one_click', 'on the suppression list');
+  perform test.eq(test.n($q$select 1 from public.consents c join public.contacts p on p.id = c.contact_id where p.email = 'wen@example.com' and c.kind = 'email_marketing' and not c.granted$q$), 1::bigint, 'one consent row records the withdrawal');
+  perform test.eq(test.n($q$select 1 from public.analytics_events where name = 'email_preference_updated' and props->>'action' = 'unsubscribe'$q$), 1::bigint, 'counted, without personal data');
+  perform app_private.queue_email(wen, 'event_thanks', 'transactional', jsonb_build_object('registration_id', paid), 'test-after-unsub');
+  perform test.eq((select count(*) from jsonb_array_elements(public.email_claim(100)->'jobs') j where (j->>'contact_id')::uuid = wen), 1::bigint, 'confirmations still reach someone who unsubscribed');
+  perform test.eq(public.email_resubscribe(wen, 'bad'), '{"ok": false, "error": "bad_request"}'::jsonb, 'resubscribe needs the wording version');
+  perform test.eq(public.email_resubscribe(wen, '2026-12-09'), '{"ok": true}'::jsonb, 'resubscribe');
+  perform test.eq((select email_opt_in from public.contacts where id = wen) and not exists (select 1 from public.suppressions where email = 'wen@example.com'), true, 'back on the list');
+
+  perform test.eq(public.email_event('re_1', 'bounced'), true, 'a bounce');
+  perform test.eq((select reason from public.suppressions where email = 'mo@example.com'), 'bounced', 'blocks the address');
+  perform test.eq(public.email_resubscribe(mo, '2026-12-09'), '{"ok": false, "error": "blocked"}'::jsonb, 'resubscribing cannot lift a bounce');
+  perform test.submit('waitlist', '{"first_name":"Mo","last_name":"Diaz","email":"mo@example.com","city":"Tempe","consent_email":true}', '10.20.0.5');
+  perform test.eq((select reason from public.suppressions where email = 'mo@example.com'), 'bounced', 'nor can a new sign-up');
+  perform app_private.queue_email(mo, 'event_thanks', 'transactional', jsonb_build_object('registration_id', paid), 'test-bounced');
+  perform public.email_claim(100);
+  perform test.eq((select status || '|' || error from public.communications where dedupe_key = 'test-bounced'), 'suppressed|Address blocked (bounced)', 'nothing more goes to a bounced address');
+  perform public.email_result(cid, 'sent', 're_2');
+  update public.communications set contact_id = wen where id = cid;
+  perform test.eq(public.email_event('re_2', 'complained'), true, 'a spam complaint');
+  perform test.eq((select reason from public.suppressions where email = 'wen@example.com') || '|' || (select email_opt_in from public.contacts where id = wen),
+                  'complained|false', 'blocks the address and ends club news');
+
+  raise notice '── email: the team unsubscribes someone';
+  perform test.eq(test.as_user('00000000-0000-0000-0000-0000000000a4', 'aal2', format('public.admin_unsubscribe(%L)', hal)), 'ERR: not_authorized', 'door staff cannot');
+  update public.contacts set email_opt_in = true where id = hal;
+  audits := test.n('select 1 from public.audit_logs');
+  perform test.eq(test.as_user(crm, 'aal2', format('public.admin_unsubscribe(%L)', hal))::jsonb->>'changed', 'true', 'CRM manager can');
+  perform test.eq((select reason || '|' || source from public.suppressions where email = 'hal@example.com'), 'unsubscribed|staff', 'recorded as done by the team');
+  perform test.eq(test.n($q$select 1 from public.audit_logs where action = 'contact.unsubscribe'$q$), 1::bigint, 'and logged');
+  perform test.eq(test.as_user(crm, 'aal2', format('public.admin_unsubscribe(%L)', gen_random_uuid())), 'ERR: That person was not found.', 'unknown person');
+
+  raise notice '── email: club news';
+  r := test.as_user(boss, 'aal2', 'public.admin_segments()')::jsonb;
+  perform test.eq(jsonb_array_length(r->'segments'), 11, 'eleven groups to choose from');
+  perform test.eq((select bool_and((s->>'eligible')::int <= (s->>'total')::int) from jsonb_array_elements(r->'segments') s), true, 'only people who said yes can be sent to');
+  perform test.eq((select (s->>'eligible')::bigint from jsonb_array_elements(r->'segments') s where s->>'segment' = 'subscribers'),
+                  test.n($q$select 1 from public.contacts c where c.status = 'active' and c.email_opt_in and not exists (select 1 from public.suppressions s where s.email = c.email)$q$),
+                  'subscribers = opted in and not suppressed');
+  perform test.eq(r->>'postal_address', 'false', 'the mailing address is still needed');
+  audits := test.n('select 1 from public.audit_logs');
+  r := test.as_user(boss, 'aal2', $q$public.admin_broadcast('Spring plans', 'Hello,' || chr(10) || 'News soon.', 'subscribers')$q$)::jsonb;
+  perform test.eq(r->>'recipients', '1', 'a test goes to one person');
+  perform test.eq((select to_email || '|' || kind from public.communications where broadcast_id = (r->>'id')::uuid), 'boss@example.com|internal', 'the sender themself');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('', 'x', 'subscribers', null, false)$q$), 'ERR: Add a subject (up to 150 characters).', 'subject required');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('Hi', 'x', 'everyone', null, false)$q$), 'ERR: Choose who gets it.', 'a known group only');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('Hi', 'x', 'waitlist', 'approved', false)$q$), 'ERR: Choose who gets it.', 'a status only for applicants');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('Hi', 'x', 'subscribers', null, false)$q$), 'ERR: Add the club’s mailing address first: the law requires it at the bottom of club news.', 'no club news without a mailing address');
+  update app_private.email_settings set postal_address = 'PO Box 1, Gilbert, AZ 85234';
+  update app_private.email_settings set mode = 'test';
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('Hi', 'x', 'subscribers', null, false)$q$), 'ERR: Club news can go out once the site is live. Send yourself a test for now.', 'and not before launch');
+  update app_private.email_settings set mode = 'live';
+  n := test.n($q$select 1 from public.contacts c where c.status = 'active' and c.email_opt_in and not exists (select 1 from public.suppressions s where s.email = c.email)$q$);
+  r := test.as_user(boss, 'aal2', $q$public.admin_broadcast('Spring plans', 'News soon.', 'subscribers', null, false)$q$)::jsonb;
+  perform test.eq((r->>'recipients')::bigint, n, 'sent to everyone who said yes (' || n || ')');
+  perform test.eq(test.n(format($q$select 1 from public.communications m join public.contacts c on c.id = m.contact_id where m.broadcast_id = %L and (not c.email_opt_in or exists (select 1 from public.suppressions s where s.email = c.email))$q$, r->>'id')), 0::bigint, 'nobody who said no or unsubscribed');
+  delete from public.suppressions where email = 'mo@example.com';
+  update public.applications set status = 'submitted' where id = app;
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('Applicants', 'Hello.', 'applicants', 'submitted', false)$q$)::jsonb->>'recipients',
+                  test.n($q$select 1 from public.applications a join public.contacts c on c.id = a.contact_id where a.status = 'submitted' and c.email_opt_in and not exists (select 1 from public.suppressions s where s.email = c.email)$q$)::text,
+                  'applicants by status');
+  update public.contacts set email_opt_in = false where id in (select contact_id from public.applications where status = 'declined');
+  perform test.eq(test.as_user(boss, 'aal2', $q$public.admin_broadcast('Applicants', 'Hello.', 'applicants', 'declined', false)$q$), 'ERR: Nobody in that group has said yes to club news yet.', 'an empty group sends nothing');
+  perform test.eq(test.n('select 1 from public.audit_logs') - audits, 3::bigint, 'tests and sends are logged');
+  perform test.eq(test.n($q$select 1 from public.audit_logs where action like 'broadcast.%' and metadata::text like '%@%'$q$), 0::bigint, 'without email addresses');
+  r := test.as_user(boss, 'aal2', 'public.admin_broadcasts()')::jsonb;
+  perform test.eq(jsonb_array_length(r), 2, 'the sent list leaves out tests');
+  perform test.eq(r->0->>'sent_by', 'boss@example.com', 'with who sent it');
+  update app_private.email_settings set mode = 'test', postal_address = null;
+
+  raise notice '── email: launch day';
+  perform app_private.queue_email(hal, 'waitlist_welcome', 'transactional', '{}', 'test-before-launch');
+  n := test.n($q$select 1 from public.communications where status = 'queued'$q$);
+  perform test.eq(app_private.email_go_live()::bigint, n, 'everything queued before launch is set aside (' || n || ')');
+  perform test.eq((select status || '|' || error from public.communications where dedupe_key = 'test-before-launch'), 'suppressed|Queued before launch; not sent', 'and marked as not sent');
+  perform test.eq((select mode from app_private.email_settings), 'live', 'then email goes live');
+  update app_private.email_settings set mode = 'test';
 end;
 $$;

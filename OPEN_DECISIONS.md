@@ -8,8 +8,8 @@ callout on a policy page) and never guesses. Updated: 2026-12-08.
 
 | # | Decision or input | Where it shows up | Blocks |
 |---|---|---|---|
-| 3 | **Resend sending domain.** DNS records for a new `send.` subdomain at GoDaddy (records list to follow). Nothing existing is changed. | Email | Phase 7 email |
-| 4 | **Your team login.** Create it yourself in Supabase, so the password is only ever yours: open https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/auth/users, choose **Add user → Create new user**, enter your email and a 12+ character password, leave **Auto Confirm User** on, and choose **Create user**. Then say "done", and Claude makes it the owner. | `/admin/` | Using the admin once the site is live |
+| 3 | **Email sending (Resend).** OK for Claude to use the Resend key already saved in Supabase to: add desertsocialaz.com in Resend, give the key to the email sender, create the delivery-report webhook, and connect Supabase sign-in emails. Then three new DNS records at GoDaddy (`resend._domainkey`, and an MX and a TXT on `send`). Nothing existing changes; Microsoft 365 email is untouched. | Every email to members and guests; password resets | Emails reaching anyone but the team |
+| 15 | **Mailing address for club news.** The law requires a postal address at the bottom of marketing email. A P.O. box is fine. | Club news footer | Sending club news (confirmations don't need it) |
 
 ## Needs the owner (copy and policy)
 
@@ -32,6 +32,8 @@ callout on a policy page) and never guesses. Updated: 2026-12-08.
 - Re-check that only the expected people have team roles (admin → Team).
 
 ## Resolved
+
+- Your team login: created by you, made the owner on 8 December 2026. First sign-in at `desertsocialaz.com/admin/sign-in/` after launch, with an authenticator app.
 
 - Supabase access: token provided on 8 December 2026. Migrations 001–007 are live.
 - Stripe key: provided, used for the webhook setup, then rolled by the owner. A new one goes through the secure form if it's ever needed again.

@@ -1,20 +1,35 @@
 ---
 import Prose from '../components/Prose.astro';
 import { site } from '../data/site';
+import { consentText } from '../data/forms';
 
-const unsubscribe = `mailto:${site.email}?subject=${encodeURIComponent('Unsubscribe')}&body=${encodeURIComponent('Please stop sending me club emails.')}`;
+const unsubscribe = `mailto:${site.email}?subject=${encodeURIComponent('Unsubscribe')}&body=${encodeURIComponent('Please stop sending me club news.')}`;
 ---
 
 <Prose
   title="Email preferences"
   label="Email preferences"
   heading="Choose what you hear from us."
-  description="Unsubscribe from Desert Social Club emails or change what you receive."
+  description="Unsubscribe from Desert Social Club news or change what you receive."
   noindex
 >
+  <!-- Shown by src/scripts/preferences.ts when the page is opened from a link in one of our emails. -->
+  <div class="prefs" data-prefs hidden aria-live="polite">
+    <p class="prefs__status" data-prefs-status>Checking your preferences…</p>
+    <p class="prefs__actions">
+      <button type="button" class="btn" data-prefs-unsubscribe hidden>Unsubscribe from club news</button>
+      <button type="button" class="btn" data-prefs-resubscribe hidden>Subscribe again</button>
+    </p>
+    <p class="prefs__consent" data-prefs-consent hidden>
+      By subscribing again you agree: “{consentText.email}”
+    </p>
+  </div>
+  <div data-prefs-config data-endpoint={`${site.supabaseUrl}/functions/v1/unsubscribe`} data-version={consentText.version} hidden></div>
+
   <h2>Unsubscribe</h2>
   <p>
-    Every club email has an unsubscribe link at the bottom. One click and you won’t get invitations or club news again.
+    Every club news email has an unsubscribe link at the bottom. One click and you won’t get invitations or club news
+    again.
   </p>
   <p>
     No email to hand? <a href={unsubscribe}>Email us to unsubscribe</a> from the address you signed up with, and we’ll
@@ -24,6 +39,32 @@ const unsubscribe = `mailto:${site.email}?subject=${encodeURIComponent('Unsubscr
   <h2>What you’ll still get</h2>
   <p>
     If you’ve reserved a place, applied, or are a member, we’ll still send what you need for that: confirmations,
-    venue details and receipts. Nothing else.
+    venue details, reminders and receipts. Nothing else.
   </p>
 </Prose>
+
+<style>
+  .prefs {
+    margin: 0 0 2.5rem;
+    padding: 1.25rem 1.4rem;
+    border-left: 3px solid var(--copper);
+    background: var(--field, rgba(0, 0, 0, 0.04));
+  }
+  .prefs__status {
+    margin: 0 0 1rem;
+  }
+  .prefs__actions {
+    margin: 0;
+  }
+  .prefs [hidden] {
+    display: none;
+  }
+  .prefs__consent {
+    margin: 0.9rem 0 0;
+    font-size: 0.9rem;
+  }
+</style>
+
+<script>
+  import '../scripts/preferences.ts';
+</script>

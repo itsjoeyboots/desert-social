@@ -3,7 +3,7 @@
 import Form from './Form.astro';
 import Field from './Field.astro';
 import Consent from './Consent.astro';
-import { sponsorInterest, sponsorScope, sponsorBudget, industries, contactMethods } from '../data/forms';
+import { sponsorInterest, sponsorScope, sponsorBudget, industries, contactMethods, consentText } from '../data/forms';
 import { href } from '../data/site';
 ---
 
@@ -36,7 +36,7 @@ import { href } from '../data/site';
   />
   <Field name="notes" label="Anything else?" type="textarea" maxlength={2000} rows={3} />
   <Consent name="consent_privacy" required>
-    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
-    contacted about this inquiry.
+    {consentText.privacy.lead} <a href={href('/privacy/')} target="_blank" rel="noopener">{consentText.privacy.link}</a>
+    {consentText.privacy.tail} {consentText.privacyAbout.sponsor}.
   </Consent>
 </Form>
