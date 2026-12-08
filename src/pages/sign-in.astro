@@ -1,0 +1,35 @@
+---
+import Prose from '../components/Prose.astro';
+import { site, showAll } from '../data/site';
+import { payments } from '../data/payments';
+
+const portal = payments.livemode || showAll ? payments.portal : null;
+---
+
+<Prose
+  title="Sign in"
+  label="Sign in"
+  heading="Sign in."
+  description="Manage your Desert Social Club membership, or sign in to the club’s team tools."
+  noindex
+>
+  <h2>Members</h2>
+  <p>
+    There’s no member login on this site. To update your card, see receipts or cancel, use the secure Stripe page. You
+    sign in there with the email you joined with.
+  </p>
+  {
+    portal ? (
+      <p>
+        <a class="btn" href={portal} rel="noopener">Manage membership</a>
+      </p>
+    ) : (
+      <p>
+        Email <a href={`mailto:${site.email}`}>{site.email}</a> and we’ll help.
+      </p>
+    )
+  }
+
+  <h2>Team</h2>
+  <p data-team-signin>Team sign-in is being set up.</p>
+</Prose>

@@ -11,11 +11,11 @@ const portal = payments.livemode || showAll ? payments.portal : null;
 const copy = {
   ga: {
     title: 'You’re in.',
-    text: 'Your ticket is confirmed and the receipt is in your inbox. We’ll email the venue details and timing before the night.',
+    text: 'Your place is confirmed and the receipt is in your inbox. We’ll email the exact location, timing and what to expect before the evening.',
   },
   vip: {
     title: 'You’re in. VIP.',
-    text: 'Your VIP ticket is confirmed and the receipt is in your inbox. We’ll email the venue details and timing before the night.',
+    text: 'Your VIP place is confirmed and the receipt is in your inbox. We’ll email the exact location, your arrival time and what to expect before the evening.',
   },
   membership: {
     title: 'Welcome to the first fifty.',
@@ -32,7 +32,7 @@ const copy = {
       <h1 class="display" data-title>Thank you.</h1>
       <p class="lede" data-text>Your receipt is on its way by email. Questions? Just reply to it.</p>
       <div class="btn-row">
-        <a class="btn" href={href('/')}>Back to Desert Social</a>
+        <a class="btn" href={href('/')}>Back to Desert Social Club</a>
         {
           portal && (
             <a class="btn btn--ghost" href={portal} rel="noopener" data-portal>

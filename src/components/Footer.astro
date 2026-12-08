@@ -1,6 +1,6 @@
 ---
 import Wordmark from './Wordmark.astro';
-import { site, nav, href } from '../data/site';
+import { site, nav, policies, loop, href } from '../data/site';
 
 const year = new Date().getFullYear();
 ---
@@ -8,10 +8,15 @@ const year = new Date().getFullYear();
 <footer class="site-footer">
   <div class="wrap site-footer__inner">
     <div class="site-footer__top">
-      <a class="site-footer__brand" href={href('/')}><Wordmark /></a>
+      <div class="site-footer__about">
+        <a class="site-footer__brand" href={href('/')}><Wordmark /></a>
+        <p class="site-footer__mission">{site.mission}</p>
+      </div>
       <nav aria-label="Footer">
         <ul class="site-footer__links">
           {nav.map((item) => <li><a href={href(item.path)}>{item.label}</a></li>)}
+          <li><a href={href('/contact/')}>Contact</a></li>
+          <li><a href={href(loop.path)}>{loop.label}</a></li>
         </ul>
       </nav>
     </div>
@@ -30,9 +35,12 @@ const year = new Date().getFullYear();
         }
         <li>{site.location}</li>
       </ul>
-      <p>
-        © {year} {site.name} · <a href={href('/privacy/')}>Privacy</a>
-      </p>
+      <nav aria-label="Policies">
+        <ul class="site-footer__policies">
+          {policies.map((p) => <li><a href={href(p.path)}>{p.label}</a></li>)}
+        </ul>
+      </nav>
+      <p class="site-footer__copy">© {year} {site.name}</p>
     </div>
   </div>
 </footer>
@@ -66,7 +74,20 @@ const year = new Date().getFullYear();
     text-decoration: none;
     padding-block: 0.75rem;
   }
+  .site-footer__about {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 26rem;
+  }
+  .site-footer__mission {
+    font-size: var(--t-small);
+    color: var(--stone);
+  }
+  .site-footer__copy {
+    flex-basis: 100%;
+  }
   .site-footer__links,
+  .site-footer__policies,
   .site-footer__contact {
     display: flex;
     flex-wrap: wrap;
@@ -89,9 +110,6 @@ const year = new Date().getFullYear();
   .site-footer__contact li {
     display: flex;
     align-items: center;
-  }
-  .site-footer__base p a {
-    color: inherit;
   }
   .site-footer a:hover {
     color: var(--bone);

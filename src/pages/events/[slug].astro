@@ -1,9 +1,18 @@
 ---
-// One page per event in src/data/events.ts. Not built at all until
+// One page per experience in src/data/events.ts. Not built at all until
 // show.event is true (src/data/site.ts), so nothing leaks before launch.
 import Base from '../../layouts/Base.astro';
 import RsvpForm from '../../components/RsvpForm.astro';
-import { events, whenLine, whereLine, type EventItem } from '../../data/events';
+import {
+  events,
+  whenLine,
+  timeLine,
+  whereLine,
+  disclosureLabel,
+  accessLabel,
+  capacityLabel,
+  type EventItem,
+} from '../../data/events';
 import { payments } from '../../data/payments';
 import { show, showAll, href } from '../../data/site';
 import { usd } from '../../data/membership';
@@ -15,12 +24,14 @@ export function getStaticPaths() {
 const { event } = Astro.props as { event: EventItem };
 // Live builds only show live links; preview builds also show test links.
 const links = payments.livemode || showAll ? payments.tickets : { ga: null, vip: null };
-const ticketsOpen = event.tiers.some((t) => links[t.id]);
+// Reserving needs a date and a payment link: until then it's "request access".
+const reservable = Boolean(event.date) && event.tiers.some((t) => links[t.id]);
+const pending = 'Confirmed with the venue before places open.';
 ---
 
 <Base
   title={event.title}
-  description={`${event.title} by Desert Social: ${event.positioning} ${whereLine(event)}. Join the RSVP list for first access to tickets.`}
+  description={`${event.title} by Desert Social Club: ${event.positioning} ${whereLine(event)}. Limited capacity; request access for first notice.`}
   image="/art/og-sunset-social.png"
 >
   <section class="ev-hero">
@@ -29,20 +40,20 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
       <img src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" fetchpriority="high" />
     </picture>
     <div class="wrap ev-hero__inner">
-      <p class="label" data-reveal>{event.kind}</p>
+      <p class="label" data-reveal>{event.format}</p>
       <h1 class="hero-title" data-reveal style="--d:.06s">{event.title}</h1>
       <p class="lede" data-reveal style="--d:.12s">{event.positioning}</p>
       <dl class="ev-facts" data-reveal style="--d:.18s">
-        <div><dt class="label">When</dt><dd>{whenLine(event)}</dd></div>
-        <div><dt class="label">Where</dt><dd>{whereLine(event)}</dd></div>
-        <div><dt class="label">Tickets</dt><dd>From {usd(Math.min(...event.tiers.map((t) => t.price)))}</dd></div>
+        <div><dt class="label">When</dt><dd>{whenLine(event)}{event.date && <span class="ev-facts__sub">{timeLine(event)}</span>}</dd></div>
+        <div><dt class="label">Where</dt><dd>{whereLine(event)}<span class="ev-facts__sub">{disclosureLabel[event.venueDisclosure]}</span></dd></div>
+        <div><dt class="label">Places</dt><dd>From {usd(Math.min(...event.tiers.map((t) => t.price)))}<span class="ev-facts__sub">{capacityLabel[event.capacityStatus]}</span></dd></div>
       </dl>
       <div class="btn-row" data-reveal style="--d:.22s">
         {
-          ticketsOpen ? (
-            <a class="btn" href="#tickets">Get tickets</a>
+          reservable ? (
+            <a class="btn" href="#tickets">Reserve your place</a>
           ) : (
-            <a class="btn" href="#rsvp">Join the RSVP list</a>
+            <a class="btn" href="#rsvp">Request access</a>
           )
         }
         <a class="arrow-link" href="#tickets">What’s included</a>
@@ -52,7 +63,7 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
 
   <section class="section" id="tickets">
     <div class="wrap grid">
-      <p class="label col-label" data-reveal>Tickets</p>
+      <p class="label col-label" data-reveal>Places</p>
       <div class="col-main">
         <p class="lede ev-summary" data-reveal>{event.summary}</p>
         <div class="tiers">
@@ -68,17 +79,21 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
                     <li>{item}</li>
                   ))}
                 </ul>
-                {links[tier.id] ? (
+                <p class="small tier__cap">{tier.capacity} places</p>
+                {reservable && links[tier.id] ? (
                   <a class="btn" href={links[tier.id]!} rel="noopener">
-                    Buy {tier.id === 'vip' ? 'VIP' : 'a ticket'}
+                    Reserve {tier.id === 'vip' ? 'VIP' : 'your place'}
                   </a>
                 ) : (
-                  <p class="small tier__soon">Tickets open once the date is set. RSVP below to hear first.</p>
+                  <p class="small tier__soon">Places open once the date is set. Request access below to hear first.</p>
                 )}
               </article>
             ))
           }
         </div>
+        <p class="small note" data-reveal>
+          Drinks are served only as the venue’s licence allows, and alcohol only to guests 21 and over with ID.
+        </p>
       </div>
     </div>
   </section>
@@ -97,19 +112,56 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
             ))
           }
         </ol>
-        <p class="small note" data-reveal>Times and details may change before the date is announced.</p>
+        <p class="small note" data-reveal>Times follow the sunset and may shift before the date is announced.</p>
       </div>
     </div>
   </section>
 
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Good to know</p>
+      <div class="col-main">
+        <dl class="rows know" data-reveal>
+          <div class="row"><dt class="row__title">Who it’s for</dt><dd class="row__text">{event.audience}</dd></div>
+          <div class="row"><dt class="row__title">How to get in</dt><dd class="row__text">{accessLabel[event.access]}</dd></div>
+          <div class="row"><dt class="row__title">Age</dt><dd class="row__text">{event.ageRequirement ?? pending}</dd></div>
+          <div class="row"><dt class="row__title">Venue rules and safety</dt><dd class="row__text">{event.safety ?? pending}</dd></div>
+          <div class="row"><dt class="row__title">Accessibility</dt><dd class="row__text">{event.accessibility ?? `${pending} Tell us what you need when you request access.`}</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  {
+    event.range?.offered && (
+      <section class="section" id="range">
+        <div class="wrap grid">
+          <p class="label col-label" data-reveal>Optional range session</p>
+          <div class="col-main">
+            <h2 class="title range__title" data-reveal>A separate, optional session.</h2>
+            <p class="lede range__text" data-reveal>
+              The range runs apart from the social, at its own time, under the venue’s instructors and rules. It’s
+              entirely optional, and booked on its own.
+            </p>
+            <dl class="rows know" data-reveal>
+              <div class="row"><dt class="row__title">When</dt><dd class="row__text">{event.range.when ?? pending}</dd></div>
+              <div class="row"><dt class="row__title">Who can take part</dt><dd class="row__text">{event.range.eligibility ?? pending}</dd></div>
+              <div class="row"><dt class="row__title">Safety</dt><dd class="row__text">{event.range.safety ?? pending}</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   <section class="section tone-bone" id="rsvp">
     <div class="wrap grid">
       <div class="col-label" data-reveal>
-        <p class="label">RSVP</p>
-        <p class="small aside">Free. It doesn’t commit you to anything.</p>
+        <p class="label">Request access</p>
+        <p class="small aside">Free, and it doesn’t commit you to anything.</p>
       </div>
       <div class="col-main" data-reveal>
-        <h2 class="display rsvp__title">Get first notice and first shot at tickets.</h2>
+        <h2 class="display rsvp__title">Hear first, before places open to the public.</h2>
         <RsvpForm event={event.slug} />
       </div>
     </div>
@@ -165,6 +217,13 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
     margin-top: 0.35rem;
     font-family: var(--serif);
     font-size: 1.2rem;
+  }
+  .ev-facts__sub {
+    display: block;
+    margin-top: 0.25rem;
+    font-family: var(--sans);
+    font-size: var(--t-small);
+    color: var(--fg-soft);
   }
   @media (max-width: 40rem) {
     .ev-facts {
@@ -238,9 +297,30 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
   .tier .btn {
     justify-self: start;
   }
+  .tier__cap {
+    color: var(--fg-faint);
+  }
   .tier__soon {
     padding-top: 1rem;
     border-top: 1px solid var(--rule);
+  }
+  .know .row {
+    display: grid;
+    gap: 0.35rem 2rem;
+  }
+  @media (min-width: 52rem) {
+    .know .row {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+      align-items: baseline;
+    }
+  }
+  .range__title {
+    font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem);
+  }
+  .range__text {
+    margin-block: 1rem 1.5rem;
+    color: var(--fg-soft);
+    max-width: 36rem;
   }
 
   .schedule .row {
@@ -256,6 +336,7 @@ const ticketsOpen = event.tiers.some((t) => links[t.id]);
     margin-top: 1rem;
   }
   #tickets,
+  #range,
   #rsvp {
     scroll-margin-top: 4rem;
   }

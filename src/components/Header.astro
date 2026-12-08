@@ -1,6 +1,6 @@
 ---
 import Wordmark from './Wordmark.astro';
-import { nav, href } from '../data/site';
+import { nav, signIn, loop, href } from '../data/site';
 
 const here = Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') || '/';
 const isCurrent = (path: string) => here === path || here.startsWith(path);
@@ -26,7 +26,10 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
       </ul>
     </nav>
 
-    <a class="site-header__apply" href={href('/membership/#apply')}>Apply</a>
+    <a class="site-header__signin" href={href(signIn.path)} aria-current={isCurrent(signIn.path) ? 'page' : undefined}>
+      {signIn.label}
+    </a>
+    <a class="site-header__apply" href={href(loop.path)}>{loop.label}</a>
 
     <button
       class="menu-toggle"
@@ -53,8 +56,11 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
             </li>
           ))
         }
+        <li>
+          <a href={href(signIn.path)} aria-current={isCurrent(signIn.path) ? 'page' : undefined}>{signIn.label}</a>
+        </li>
       </ul>
-      <a class="btn" href={href('/membership/#apply')}>Apply for membership</a>
+      <a class="btn" href={href(loop.path)}>{loop.label}</a>
     </nav>
   </div>
 </header>
@@ -96,6 +102,7 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
     gap: clamp(1.25rem, 2.4vw, 2.5rem);
   }
   .site-nav a,
+  .site-header__signin,
   .site-header__apply {
     font-size: 0.7rem;
     font-weight: 500;
@@ -103,6 +110,15 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
     letter-spacing: 0.18em;
     text-transform: uppercase;
     text-decoration: none;
+  }
+  .site-header__signin {
+    padding-block: 0.75rem;
+    color: rgba(239, 234, 225, 0.72);
+    transition: color 0.2s var(--ease);
+  }
+  .site-header__signin:hover,
+  .site-header__signin[aria-current='page'] {
+    color: var(--bone);
   }
   .site-nav a {
     position: relative;
@@ -205,8 +221,9 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
     width: 100%;
   }
 
-  @media (max-width: 56rem) {
+  @media (max-width: 64rem) {
     .site-nav,
+    .site-header__signin,
     .site-header__apply {
       display: none;
     }
@@ -214,7 +231,7 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
       display: inline-flex;
     }
   }
-  @media (min-width: 56.01rem) {
+  @media (min-width: 64.01rem) {
     .mobile-menu {
       display: none !important;
     }

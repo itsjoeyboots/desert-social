@@ -1,0 +1,29 @@
+---
+import Prose from '../components/Prose.astro';
+import { site } from '../data/site';
+
+const unsubscribe = `mailto:${site.email}?subject=${encodeURIComponent('Unsubscribe')}&body=${encodeURIComponent('Please stop sending me club emails.')}`;
+---
+
+<Prose
+  title="Email preferences"
+  label="Email preferences"
+  heading="Choose what you hear from us."
+  description="Unsubscribe from Desert Social Club emails or change what you receive."
+  noindex
+>
+  <h2>Unsubscribe</h2>
+  <p>
+    Every club email has an unsubscribe link at the bottom. One click and you won’t get invitations or club news again.
+  </p>
+  <p>
+    No email to hand? <a href={unsubscribe}>Email us to unsubscribe</a> from the address you signed up with, and we’ll
+    take you off the list within two business days.
+  </p>
+
+  <h2>What you’ll still get</h2>
+  <p>
+    If you’ve reserved a place, applied, or are a member, we’ll still send what you need for that: confirmations,
+    venue details and receipts. Nothing else.
+  </p>
+</Prose>

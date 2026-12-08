@@ -1,0 +1,81 @@
+---
+// One consent checkbox. The label is the slot, so it can hold links.
+// `name` is what the database receives (true/false); the wording itself is
+// versioned in src/data/forms.ts (consentText) and stored with the record.
+interface Props {
+  name: string;
+  required?: boolean;
+}
+const { name, required = false } = Astro.props;
+const id = `f-${name}`;
+---
+
+<div class="field consent" data-field>
+  <label class="consent__label" for={id}>
+    <input id={id} type="checkbox" name={name} value="yes" required={required} aria-describedby={`${id}-error`} />
+    <span class="consent__box" aria-hidden="true"></span>
+    <span class="consent__text">
+      <slot />
+      {!required && <span class="field__optional">Optional</span>}
+    </span>
+  </label>
+  <p class="field__error" id={`${id}-error`} data-error hidden></p>
+</div>
+
+<style>
+  .consent__label {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.35rem minmax(0, 1fr);
+    gap: 0.9rem;
+    align-items: start;
+    cursor: pointer;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    color: var(--fg-soft);
+  }
+  .consent__label input {
+    position: absolute;
+    left: 0;
+    top: 0.1rem;
+    width: 1.35rem;
+    height: 1.35rem;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .consent__box {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-top: 0.1rem;
+    border: 1px solid var(--rule-strong);
+    background: var(--field);
+    transition:
+      background-color 0.2s var(--ease),
+      border-color 0.2s var(--ease);
+  }
+  .consent__label:hover .consent__box {
+    border-color: var(--fg);
+  }
+  .consent__label input:checked + .consent__box {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 3px var(--bg);
+  }
+  .consent__label input:focus-visible + .consent__box {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .consent__label input[aria-invalid='true'] + .consent__box {
+    border-color: var(--danger);
+  }
+  .consent__text a {
+    color: var(--fg);
+  }
+  .consent__text .field__optional {
+    margin-left: 0.5rem;
+    font-size: var(--t-label);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+</style>

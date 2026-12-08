@@ -1,0 +1,40 @@
+---
+import Prose from '../components/Prose.astro';
+import { site } from '../data/site';
+---
+
+<Prose
+  title="Refunds"
+  label="Refunds and cancellations · December 2026"
+  heading="If plans change."
+  description="Refunds and cancellations for Desert Social Club reservations, membership and sponsorships."
+>
+  <p class="draft">
+    Draft: these rules need the owner’s sign-off before launch.
+  </p>
+
+  <h2>Reservations</h2>
+  <ul>
+    <li><strong>Up to 7 days before:</strong> a full refund.</li>
+    <li><strong>Less than 7 days before:</strong> no refund, but you can give your place to someone else. Email us their name before the day.</li>
+    <li><strong>If we cancel or move the date:</strong> a full refund, or keep your place for the new date if you prefer.</li>
+    <li><strong>Weather:</strong> we may move indoors or adjust the evening. That isn’t a cancellation.</li>
+    <li><strong>Asked to leave</strong> for breaking the community standards: no refund.</li>
+  </ul>
+
+  <h2>Membership</h2>
+  <ul>
+    <li><strong>Cancel any time</strong> from the secure Stripe page. Your membership runs to the end of the year you paid for and doesn’t renew.</li>
+    <li><strong>Changed your mind?</strong> A full refund within 14 days of your first payment, as long as you haven’t used a member reservation.</li>
+    <li><strong>Forgot to cancel?</strong> Tell us within 7 days of a renewal and we’ll refund it.</li>
+  </ul>
+
+  <h2>Sponsorships</h2>
+  <p>Refunds follow the written sponsorship agreement.</p>
+
+  <h2>How to ask</h2>
+  <p>
+    Email <a href={`mailto:${site.email}`}>{site.email}</a> from the address you used. Refunds go back to the original
+    payment method through Stripe and usually arrive within 5–10 business days.
+  </p>
+</Prose>

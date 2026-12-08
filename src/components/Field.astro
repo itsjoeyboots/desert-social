@@ -1,5 +1,7 @@
 ---
 // One labelled form control with its hint and error slot.
+import type { Option } from '../data/forms';
+
 interface Props {
   name: string;
   label: string;
@@ -10,7 +12,7 @@ interface Props {
   maxlength?: number;
   rows?: number;
   hint?: string;
-  options?: string[];
+  options?: Option[];
   half?: boolean;
 }
 
@@ -52,7 +54,7 @@ const describedBy = [hint ? `${id}-hint` : null, `${id}-error`].filter(Boolean).
       <select id={id} name={name} required={required} aria-describedby={describedBy}>
         <option value="">Choose one</option>
         {options.map((o) => (
-          <option value={o}>{o}</option>
+          <option value={o.value}>{o.label}</option>
         ))}
       </select>
     ) : (

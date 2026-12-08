@@ -1,17 +1,25 @@
 ---
 import Form from './Form.astro';
 import Field from './Field.astro';
+import Consent from './Consent.astro';
 import { contactTopics } from '../data/forms';
+import { href } from '../data/site';
 ---
 
 <Form
   kind="contact"
+  source="contact_page"
   submitLabel="Send message"
   doneTitle="Message received."
   doneText="Thanks for writing. We’ll reply to the email address you gave us."
 >
-  <Field name="full_name" label="Your name" required autocomplete="name" half />
-  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" half />
-  <Field name="topic" label="What’s it about?" type="select" options={contactTopics} required />
+  <Field name="first_name" label="First name" required autocomplete="given-name" maxlength={80} half />
+  <Field name="last_name" label="Last name" required autocomplete="family-name" maxlength={80} half />
+  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" maxlength={254} half />
+  <Field name="topic" label="What’s it about?" type="select" options={contactTopics} required half />
   <Field name="message" label="Message" type="textarea" required maxlength={2000} />
+  <Consent name="consent_privacy" required>
+    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
+    contacted about my message.
+  </Consent>
 </Form>

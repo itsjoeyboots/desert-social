@@ -1,16 +1,21 @@
 ---
-// Shared shell for the three forms: honeypot, status line, submit button and
-// the confirmation that replaces the form once the server has accepted it.
+// Shared shell for every form: honeypot, status line, submit button and the
+// confirmation that replaces the form once the server has accepted it.
+// `kind` picks the record type in submit_form_v2; `source` says where on the
+// site it came from (stored on the contact, spec 6.3 and 9.3).
 import { site, href } from '../data/site';
+import { consentText } from '../data/forms';
 
 interface Props {
-  kind: 'membership' | 'partner' | 'contact' | 'rsvp';
+  kind: 'waitlist' | 'membership' | 'sponsor' | 'contact' | 'rsvp';
+  source: string;
   submitLabel: string;
   doneTitle: string;
   doneText: string;
 }
 
-const { kind, submitLabel, doneTitle, doneText } = Astro.props;
+const { kind, source, submitLabel, doneTitle, doneText } = Astro.props;
+const id = `${kind}-${source}`;
 
 ---
 
@@ -20,6 +25,8 @@ const { kind, submitLabel, doneTitle, doneText } = Astro.props;
     method="post"
     novalidate
     data-form={kind}
+    data-source={source}
+    data-consent-version={consentText.version}
     data-endpoint={site.forms.endpoint}
     data-key={site.forms.publishableKey}
     data-email={site.email}
@@ -29,8 +36,8 @@ const { kind, submitLabel, doneTitle, doneText } = Astro.props;
     </div>
 
     <div class="form__trap" aria-hidden="true">
-      <label for={`${kind}-nickname`}>Leave this field empty</label>
-      <input id={`${kind}-nickname`} type="text" name="nickname" tabindex="-1" autocomplete="off" />
+      <label for={`${id}-nickname`}>Leave this field empty</label>
+      <input id={`${id}-nickname`} type="text" name="nickname" tabindex="-1" autocomplete="off" />
     </div>
 
     <p class="form__status" role="alert" data-status hidden></p>
@@ -38,7 +45,7 @@ const { kind, submitLabel, doneTitle, doneText } = Astro.props;
     <div class="form__actions">
       <button class="btn" type="submit" data-submit data-label={submitLabel}>{submitLabel}</button>
       <p class="small">
-        We use what you send only to reply to you. See our <a href={href('/privacy/')}>privacy note</a>.
+        How we handle your details: <a href={href('/privacy/')}>privacy policy</a>.
       </p>
     </div>
   </form>

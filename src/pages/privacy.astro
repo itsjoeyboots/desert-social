@@ -1,68 +1,67 @@
 ---
-import Base from '../layouts/Base.astro';
-import { site } from '../data/site';
+import Prose from '../components/Prose.astro';
+import { site, href } from '../data/site';
 ---
 
-<Base title="Privacy" description="What Desert Social collects through this website, why, and how to have it removed.">
-  <header class="page-head">
-    <div class="wrap">
-      <p class="label">Privacy · Updated November 2026</p>
-      <h1 class="display">The short version: we don’t sell your details.</h1>
-    </div>
-  </header>
+<Prose
+  title="Privacy"
+  label="Privacy · Updated December 2026"
+  heading="The short version: we don’t sell your details."
+  description="What Desert Social Club collects, why, who helps us run it, how long we keep it, and how to see, change or delete your details."
+>
+  <h2>Who we are</h2>
+  <p>
+    {site.name} is a private social club in Gilbert and the East Valley, Arizona. Questions about your details go
+    to <a href={`mailto:${site.email}`}>{site.email}</a>.
+  </p>
 
-  <section class="section section--top">
-    <div class="wrap grid">
-      <div class="col-main prose">
-        <h2 class="title">What we collect</h2>
-        <p>
-          Only what you type into a form on this site: your name, email address, phone number, business or
-          profession, social handle, the interests you choose and anything you write in a message. We also
-          keep a scrambled, one-way record of the network address a form was sent from. It can’t be turned
-          back into your address; it’s there to stop spam.
-        </p>
+  <h2>What we collect</h2>
+  <ul>
+    <li><strong>What you type into a form:</strong> name, email, city, and anything optional you choose to add: phone, Instagram, what you do, your interests and your message.</li>
+    <li><strong>Your choices:</strong> whether you agreed to emails, and the exact wording you agreed to, with the date.</li>
+    <li><strong>Reservations and membership:</strong> what you reserved, whether you checked in, and your membership status.</li>
+    <li><strong>Payment references:</strong> Stripe’s IDs for your payment and its status. Card details go straight to Stripe; we never see or store them.</li>
+    <li><strong>Where you came from:</strong> the page you signed up on and any campaign tag in the link you followed.</li>
+    <li><strong>Spam protection:</strong> a scrambled, one-way code made from the network address a form was sent from. It can’t be turned back into your address.</li>
+  </ul>
 
-        <h2 class="title">Why we collect it</h2>
-        <p>
-          To read your application, inquiry or message and reply to you. If you become a member, we’ll use
-          the same details to tell you about gatherings.
-        </p>
+  <h2>Why we use it</h2>
+  <ul>
+    <li>To reply to you, review your application or inquiry, and manage your reservation or membership.</li>
+    <li>To send invitations and club news, only if you said yes, until you unsubscribe.</li>
+    <li>To keep the club safe and the forms free of spam.</li>
+  </ul>
 
-        <h2 class="title">Where it’s kept</h2>
-        <p>
-          In a private database hosted by Supabase, a US-based service. It isn’t public and only the people
-          who run {site.name} can read it.
-        </p>
+  <h2>Who helps us run it</h2>
+  <ul>
+    <li><strong>Supabase</strong> hosts our private database (United States).</li>
+    <li><strong>Stripe</strong> processes payments, memberships and invoices.</li>
+    <li><strong>Resend</strong> delivers our emails.</li>
+    <li><strong>GitHub Pages</strong> hosts this website.</li>
+  </ul>
+  <p>Each handles your details only to provide that service to us.</p>
 
-        <h2 class="title">What we don’t do</h2>
-        <p>
-          We don’t sell, rent or trade your information. This site has no advertising trackers and no
-          analytics cookies.
-        </p>
+  <h2>What we never do</h2>
+  <ul>
+    <li>We don’t sell, rent or trade your details.</li>
+    <li>We don’t publish who our members, applicants or guests are.</li>
+    <li>Sponsors never get your contact details unless you choose to share them.</li>
+    <li>This site has no advertising trackers and no analytics cookies.</li>
+  </ul>
 
-        <h2 class="title">Seeing or removing your details</h2>
-        <p>
-          Email <a href={`mailto:${site.email}`}>{site.email}</a> and ask. We’ll tell you what we hold or
-          delete it.
-        </p>
-      </div>
-    </div>
-  </section>
-</Base>
+  <h2>How long we keep it</h2>
+  <p class="draft">Draft: these periods need the owner’s sign-off before launch.</p>
+  <ul>
+    <li>Stay in the Loop sign-ups: until you unsubscribe. Sign-ups with no activity for two years (no reservation, reply or application) are removed.</li>
+    <li>Applications that weren’t accepted: deleted after twelve months.</li>
+    <li>Partnership inquiries that went nowhere: deleted after two years.</li>
+    <li>Records of payments and refunds: seven years, for tax.</li>
+    <li>Records of changes our team makes: two years.</li>
+  </ul>
 
-<style>
-  .section--top {
-    padding-top: 0;
-  }
-  .page-head .display {
-    max-width: 20ch;
-  }
-  .prose .title {
-    color: var(--fg);
-    margin-top: 2.5em;
-    font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.9rem);
-  }
-  .prose .title:first-child {
-    margin-top: 0;
-  }
-</style>
+  <h2>Your choices</h2>
+  <ul>
+    <li>Unsubscribe from any email with the link at the bottom, or on our <a href={href('/preferences/')}>email preferences</a> page.</li>
+    <li>Ask what we hold about you, correct it, or have it deleted: email <a href={`mailto:${site.email}`}>{site.email}</a>. We’ll reply within 30 days.</li>
+  </ul>
+</Prose>

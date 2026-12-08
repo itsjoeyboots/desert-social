@@ -1,29 +1,39 @@
 ---
 import Base from '../layouts/Base.astro';
 import ApplyForm from '../components/ApplyForm.astro';
+import { href } from '../data/site';
 import { tiers, founding, usd } from '../data/membership';
 
 const steps = [
   {
     title: 'Apply',
-    text: 'Fill in the form on this page. It takes about three minutes, it’s free, and it doesn’t commit you to anything.',
+    text: 'Fill in the form on this page. It takes about five minutes, it’s free, and it doesn’t commit you to anything. You’ll get an email confirming we have it.',
   },
   {
     title: 'We read it',
-    text: 'We read every application ourselves. We’re looking for character, curiosity and generosity, not status.',
+    text: 'A person reads every application. We’re looking for curiosity, generosity and people who’ll show up, not job titles. We may email you a question.',
   },
   {
-    title: 'You join',
-    text: `If it’s a fit, we send you a payment link for ${usd(founding.yearly)} a year. Nothing is charged through this site.`,
+    title: 'You hear back either way',
+    text: `If it’s a yes, we email a secure payment link for ${usd(founding.yearly)} a year, and you’re a member once you’ve paid. If it isn’t the right time, we’ll tell you that too.`,
   },
+];
+
+// What the club asks of members (spec 1.6, 7.2).
+const expects = [
+  { title: 'Show up.', text: 'A community is the people who come. Reserve only what you plan to attend.' },
+  { title: 'Make people welcome.', text: 'Introduce yourself to someone new, and bring them into the conversation.' },
+  { title: 'Leave the pitch at home.', text: 'No selling, recruiting or collecting contacts. If the work is good, people will ask.' },
+  { title: 'Ask before you post.', text: 'Check before you share a photo of someone, or what they told you.' },
 ];
 
 const questions = [
   { q: 'Is applying a commitment?', a: 'No. Applying is free. You only pay if you’re accepted and decide to join.' },
-  { q: 'How do I pay?', a: `Once you’re accepted, we email you a secure payment link for ${usd(founding.yearly)}. It renews yearly.` },
+  { q: 'How do I pay?', a: `Once you’re accepted, we email you a secure Stripe payment link for ${usd(founding.yearly)}. Nothing is charged through this site.` },
   { q: 'Can I cancel?', a: founding.terms.cancel },
-  { q: 'Do I need to be a business owner?', a: 'No. We’re looking for good company, whatever you do.' },
-  { q: 'Where do events happen?', a: 'Around Gilbert and the East Valley. Members hear about dates first.' },
+  { q: 'Do I need to run a business?', a: 'No. Whatever you do for work, that’s not what this is about.' },
+  { q: 'Do I need a car?', a: 'No. Some experiences grew out of car culture, but most have nothing to do with cars.' },
+  { q: 'Where do experiences happen?', a: 'Around Gilbert and the East Valley, at partner venues.' },
   {
     q: `What happens after the first ${founding.capWords.toLowerCase()}?`,
     a: 'Founding membership closes. Founding members keep their place and their rate.',
@@ -31,10 +41,9 @@ const questions = [
 ];
 ---
 
-
 <Base
   title="Membership"
-  description="Founding membership at Desert Social: open to the first fifty, $199 a year, paid only once you're accepted. What's included, how it works, and the application."
+  description="Founding membership at Desert Social Club: limited to fifty members, $199 a year, paid only once you're accepted. Who it's for, what to expect, and how to apply."
 >
   <header class="page-head">
     <div class="wrap">
@@ -52,7 +61,7 @@ const questions = [
             <div>
               <dt class="label">Places</dt>
               <dd class="figures__num">{tier.cap}</dd>
-              <dd class="figures__note">The first {tier.capWords.toLowerCase()} only. Then it closes.</dd>
+              <dd class="figures__note">Founding membership is limited to {tier.capWords.toLowerCase()}.</dd>
             </div>
             <div>
               <dt class="label">Each year</dt>
@@ -62,13 +71,70 @@ const questions = [
             <div>
               <dt class="label">Commitment</dt>
               <dd class="figures__num">None</dd>
-              <dd class="figures__note">Cancel anytime and it won’t renew.</dd>
+              <dd class="figures__note">Cancel any time and it won’t renew.</dd>
             </div>
           </dl>
         </div>
       </section>
     ))
   }
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Who it’s for</p>
+      <div class="col-main">
+        <h2 class="title section-title" data-reveal>People who’d rather meet in person.</h2>
+        <p class="lede soft" data-reveal>
+          You live or spend time in the East Valley. You might run a business or you might not; it doesn’t matter
+          here. You’re curious, you’re generous with your time, and you’d like a few more good people in your life.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>What to expect</p>
+      <div class="col-main">
+        <h2 class="title section-title" data-reveal>What members get today.</h2>
+        <ul class="rows" data-reveal>
+          {
+            founding.benefits.map((item) => (
+              <li class="row">
+                <h3 class="row__title">{item.title}</h3>
+                <p class="row__text">{item.detail}</p>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="small note" data-reveal>
+          We’ll add more as the club grows, and only once it’s real. We’d rather under-promise.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>What we ask</p>
+      <div class="col-main">
+        <h2 class="title section-title" data-reveal>What the club expects from members.</h2>
+        <ul class="rows" data-reveal>
+          {
+            expects.map((item) => (
+              <li class="row">
+                <h3 class="row__title">{item.title}</h3>
+                <p class="row__text">{item.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="note" data-reveal>
+          <a class="arrow-link" href={href('/standards/')}>Read the community standards</a>
+        </p>
+      </div>
+    </div>
+  </section>
 
   <section class="section" id="how">
     <div class="wrap grid">
@@ -94,30 +160,11 @@ const questions = [
     </div>
   </section>
 
-  <section class="section">
-    <div class="wrap grid">
-      <p class="label col-label" data-reveal>What you get</p>
-      <div class="col-main">
-        <h2 class="title section-title" data-reveal>What members get.</h2>
-        <ul class="rows" data-reveal>
-          {
-            founding.benefits.map((item) => (
-              <li class="row">
-                <h3 class="row__title">{item.title}</h3>
-                <p class="row__text">{item.detail}</p>
-              </li>
-            ))
-          }
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="apply">
+  <section class="section tone-bone" id="apply">
     <div class="wrap grid">
       <div class="col-label" data-reveal>
-        <p class="label">Apply</p>
-        <p class="small aside">Free, about three minutes, and no commitment. Nothing is charged through this site.</p>
+        <p class="label">Apply for membership</p>
+        <p class="small aside">Free, about five minutes, and no commitment. Nothing is charged through this site.</p>
       </div>
       <div class="col-main" data-reveal>
         <h2 class="display apply__title">Tell us about you.</h2>
@@ -252,6 +299,13 @@ const questions = [
   }
 
 
+  .soft {
+    color: var(--fg-soft);
+    max-width: 38rem;
+  }
+  .note {
+    margin-top: 1.5rem;
+  }
   #how,
   #apply {
     scroll-margin-top: 4rem;

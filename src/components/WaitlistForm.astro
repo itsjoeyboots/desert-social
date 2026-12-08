@@ -1,0 +1,39 @@
+---
+// Stay in the Loop (spec 6.3, 12.2). Also used as "Request an Invitation" on
+// the Experiences page when nothing is public. Tag: Waitlist.
+import Form from './Form.astro';
+import Field from './Field.astro';
+import Choices from './Choices.astro';
+import Consent from './Consent.astro';
+import { interests, consentText } from '../data/forms';
+
+interface Props {
+  source?: string;
+  submitLabel?: string;
+}
+const { source = 'homepage_waitlist', submitLabel = 'Stay in the loop' } = Astro.props;
+---
+
+<Form
+  kind="waitlist"
+  source={source}
+  submitLabel={submitLabel}
+  doneTitle="You’re on the list."
+  doneText="We’ll email you when the next experience opens. If you don’t see us, check your spam folder and mark us as safe."
+>
+  <Field name="first_name" label="First name" required autocomplete="given-name" maxlength={80} half />
+  <Field name="last_name" label="Last name" required autocomplete="family-name" maxlength={80} half />
+  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" maxlength={254} half />
+  <Field name="city" label="City" required autocomplete="address-level2" maxlength={80} hint="Gilbert, Mesa, Chandler, anywhere." half />
+  <Field
+    name="phone"
+    label="Mobile"
+    type="tel"
+    autocomplete="tel"
+    inputmode="tel"
+    maxlength={30}
+    hint="Only to reach you about a place you’ve reserved. We don’t send marketing texts."
+  />
+  <Choices name="interests" legend="What would you come out for?" options={interests} hint="Pick any that apply." />
+  <Consent name="consent_email" required>{consentText.email}</Consent>
+</Form>

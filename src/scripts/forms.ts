@@ -6,8 +6,46 @@ type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const loadedAt = Date.now();
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+
+// Campaign tags from the landing URL, kept for this browser tab so a visitor
+// who lands on one page and signs up on another is still attributed.
+function campaign(): Record<string, string> {
+  const params = new URLSearchParams(location.search);
+  let utm: Record<string, string> = {};
+  try {
+    utm = JSON.parse(sessionStorage.getItem('dsc-utm') || '{}');
+  } catch {
+    utm = {};
+  }
+  const fresh = UTM_KEYS.filter((k) => params.get(k));
+  if (fresh.length) {
+    utm = {};
+    for (const k of fresh) utm[k.slice(4)] = params.get(k)!.slice(0, 120);
+    try {
+      sessionStorage.setItem('dsc-utm', JSON.stringify(utm));
+    } catch {
+      /* storage can be blocked; attribution is a nice-to-have */
+    }
+  }
+  return utm;
+}
+
+// One key per submission attempt: a retry after a network error reuses it, so
+// the server can't store the same submission twice.
+function newKey(): string {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 function messageFor(el: Control): string {
+  if (el instanceof HTMLInputElement && el.type === 'checkbox') {
+    return el.required && !el.checked ? 'Please tick this box to continue.' : '';
+  }
   const value = el.value.trim();
   if (el.required && !value) {
     return el.tagName === 'SELECT' ? 'Choose an option.' : 'This one is required.';
@@ -17,6 +55,7 @@ function messageFor(el: Control): string {
   if (el.type === 'tel' && value.replace(/\D/g, '').length < 7) return 'Add a full phone number.';
   if (el.name === 'reason' && value.length < 20) return 'Tell us a little more: a sentence or two is plenty.';
   if (el.name === 'message' && value.length < 10) return 'Add a few more words so we can help.';
+  if (el.name === 'goals' && value.length < 10) return 'A sentence or two is plenty.';
   return '';
 }
 
@@ -55,29 +94,42 @@ function setBusy(form: HTMLFormElement, busy: boolean) {
   button.textContent = busy ? 'Sending…' : button.dataset.label || 'Send';
 }
 
-function collect(form: HTMLFormElement): Record<string, string | string[]> {
-  const data: Record<string, string | string[]> = {};
+// Checkbox groups (fieldset[data-group]) become arrays, single checkboxes
+// become true/false, everything else a trimmed string.
+function collect(form: HTMLFormElement): Record<string, string | string[] | boolean> {
+  const data: Record<string, string | string[] | boolean> = {};
   const fd = new FormData(form);
   for (const key of new Set(fd.keys())) {
     if (key === 'nickname') continue;
-    const all = fd.getAll(key).map((v) => String(v).trim());
-    data[key] = form.querySelector(`[name="${key}"][type="checkbox"]`) ? all : all[0];
+    if (form.querySelector(`[data-group="${key}"]`)) continue;
+    if (form.querySelector(`input[type="checkbox"][name="${key}"]`)) continue;
+    data[key] = String(fd.get(key) ?? '').trim();
   }
+  form.querySelectorAll<HTMLFieldSetElement>('fieldset[data-group]').forEach((g) => {
+    const name = g.dataset.group!;
+    data[name] = Array.from(g.querySelectorAll<HTMLInputElement>('input:checked')).map((i) => i.value);
+  });
+  form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((box) => {
+    if (box.closest('fieldset[data-group]')) return;
+    data[box.name] = box.checked;
+  });
   return data;
 }
 
 function init(form: HTMLFormElement) {
   const controls = Array.from(form.querySelectorAll<Control>('[data-field] input, [data-field] select, [data-field] textarea'));
+  let key = newKey();
   const groups = Array.from(form.querySelectorAll<HTMLFieldSetElement>('fieldset[data-required-group]'));
   const email = form.dataset.email || '';
   const mailLink = `<a href="mailto:${email}">${email}</a>`;
   let tried = false;
 
   controls.forEach((el) => {
+    const isBox = el instanceof HTMLInputElement && el.type === 'checkbox';
     el.addEventListener('blur', () => {
-      if (tried || el.value.trim()) showError(el, messageFor(el));
+      if (!isBox && (tried || el.value.trim())) showError(el, messageFor(el));
     });
-    el.addEventListener('input', () => {
+    el.addEventListener(isBox ? 'change' : 'input', () => {
       if (el.getAttribute('aria-invalid') === 'true') showError(el, messageFor(el));
     });
   });
@@ -103,7 +155,7 @@ function init(form: HTMLFormElement) {
     }
 
     const endpoint = form.dataset.endpoint;
-    const key = form.dataset.key || '';
+    const apikey = form.dataset.key || '';
     if (!endpoint) {
       setStatus(form, `This form isn’t connected yet. Email ${mailLink} and we’ll take it from there.`);
       return;
@@ -114,11 +166,11 @@ function init(form: HTMLFormElement) {
     const timer = window.setTimeout(() => controller.abort(), 20000);
 
     try {
-      // supabase/setup.sql → public.submit_form(). It always answers 200 with
-      // { ok } or { ok: false, error, fields }; anything else is a failure.
+      // supabase/migrations → public.submit_form_v2(). It always answers 200
+      // with { ok } or { ok: false, error, fields }; anything else is a failure.
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: key },
+        headers: { 'Content-Type': 'application/json', apikey },
         signal: controller.signal,
         body: JSON.stringify({
           form_name: form.dataset.form,
@@ -126,11 +178,16 @@ function init(form: HTMLFormElement) {
           nickname: (form.elements.namedItem('nickname') as HTMLInputElement | null)?.value || '',
           elapsed_ms: Date.now() - loadedAt,
           page: location.pathname,
+          source: form.dataset.source || null,
+          utm: campaign(),
+          consent_version: form.dataset.consentVersion || null,
+          idempotency_key: key,
         }),
       });
       const result = await response.json().catch(() => ({}));
 
       if (response.ok && result.ok === true) {
+        key = newKey();
         const shell = form.closest('[data-form-shell]');
         const done = shell?.querySelector<HTMLElement>('[data-done]');
         form.hidden = true;

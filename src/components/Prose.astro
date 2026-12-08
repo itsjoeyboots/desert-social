@@ -1,0 +1,76 @@
+---
+// A plain reading page: policies, standards and the like.
+import Base from '../layouts/Base.astro';
+
+interface Props {
+  title: string;
+  heading: string;
+  label: string;
+  description: string;
+  noindex?: boolean;
+}
+const { title, heading, label, description, noindex = false } = Astro.props;
+---
+
+<Base title={title} description={description} noindex={noindex}>
+  <header class="page-head">
+    <div class="wrap">
+      <p class="label">{label}</p>
+      <h1 class="display prose-head">{heading}</h1>
+    </div>
+  </header>
+  <section class="section section--top">
+    <div class="wrap grid">
+      <div class="col-main prose">
+        <slot />
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style is:global>
+  .prose-head {
+    max-width: 20ch;
+  }
+  .section--top {
+    padding-top: 0;
+  }
+  .prose > * + * {
+    margin-top: 1em;
+  }
+  .prose h2 {
+    color: var(--fg);
+    margin-top: 2.25em;
+    font-family: var(--serif);
+    font-weight: 330;
+    font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.9rem);
+    line-height: 1.15;
+  }
+  .prose h2:first-child {
+    margin-top: 0;
+  }
+  .prose p,
+  .prose li {
+    color: var(--fg-soft);
+    max-width: var(--measure);
+  }
+  .prose ul {
+    display: grid;
+    gap: 0.5em;
+    padding-left: 1.25em;
+    list-style: disc;
+  }
+  .prose strong {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .prose a {
+    color: var(--fg);
+  }
+  .prose .draft {
+    padding: 1rem 1.1rem;
+    border-left: 2px solid var(--accent);
+    background: var(--field);
+    color: var(--fg);
+  }
+</style>

@@ -1,0 +1,49 @@
+# Open decisions
+
+Things the owner has to decide or supply. Until each is answered, the site says
+so plainly (a "Confirmed with the venue before places open" line, or a draft
+callout on a policy page) and never guesses. Updated: 2026-12-08.
+
+## Needs the owner (blocking a later phase)
+
+| # | Decision or input | Where it shows up | Blocks |
+|---|---|---|---|
+| 1 | **Supabase access.** A new personal access token, or the owner runs each migration in the SQL Editor. | Phase 4 database, Phase 6 admin | Forms on the new pages save nothing until `submit_form_v2` exists (the live site still uses the old forms) |
+| 2 | **New Stripe secret key** (the saved one expired). | Webhook, catalog checks | Phase 5 webhook; re-checking the live links |
+| 3 | **Resend sending domain.** DNS records for a new `send.` subdomain at GoDaddy (records list to follow). Nothing existing is changed. | Email | Phase 7 email |
+| 4 | **Admin login email** for the first owner account. | `/sign-in/` team login | Phase 6 admin |
+
+## Needs the owner (copy and policy)
+
+| # | Decision or input | Where it shows up |
+|---|---|---|
+| 5 | **Refund rules.** Proposed: ticket refunds up to 7 days before, free transfers, membership refund within 14 days of joining, renewal refund within 7 days. Sign off or change. | `/refunds/` (draft callout) |
+| 6 | **Terms.** Review the draft. | `/terms/` (draft callout) |
+| 7 | **How long we keep data.** Proposed retention periods in the privacy policy. | `/privacy/` (draft callout) |
+| 8 | **Application response time.** How quickly applications are answered, if you want to promise one. | `/membership/` "How it works" |
+| 9 | **"The waitlist hears first."** Confirm it's a commitment you'll keep. | Home and Experiences |
+| 10 | **Founder story.** Only the facts you give us. | `/about/` |
+| 11 | **Real photos** (spec 15.5 shot list). The Horizon Ledger art stays until then. | Every page |
+| 12 | **Venue details** for Sunset Social: venue name, date, age rule, accessibility, venue rules and safety. | Event page "Good to know" |
+| 13 | **Range session.** Whether the venue offers one, its time, eligibility, and its safety text word for word. | Event page "Optional range session" |
+| 14 | **Member pricing.** A Stripe promotion code if members get a ticket discount. | Event tiers |
+
+## Questions about the spec
+
+| # | Question |
+|---|---|
+| 15 | Which "Drivers Club" the research list meant (several exist). |
+| 16 | Spec pages 11, 16 and 20–24 weren't in the photos. Please send them so nothing is missed. |
+| 17 | Optionally allow the competitor sites on the network so the homepage review can be finished (research currently from search results only). |
+
+## Decided (spec section 22, accepted)
+
+- Primary call to action: **Stay in the Loop**.
+- Membership applications are reviewed by hand.
+- First event: public teaser; the exact location is shared after reserving.
+- Prices: $39 general admission, $79 VIP, $199 a year founding membership, capped at 50.
+- No text messages yet. No member directory yet.
+- Sponsors never get attendee data without consent.
+- Photo release: venue notice plus individual permission.
+- Stripe Payment Links and the billing portal are kept exactly as they are.
+- `main` (the live site) changes only when the owner says "go".

@@ -1,0 +1,33 @@
+---
+import Prose from '../components/Prose.astro';
+import { site } from '../data/site';
+---
+
+<Prose
+  title="Accessibility"
+  label="Accessibility"
+  heading="Everyone should be able to use this site, and come along."
+  description="How Desert Social Club makes its website and experiences accessible, and how to tell us about a barrier."
+>
+  <h2>This website</h2>
+  <p>We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. In practice that means:</p>
+  <ul>
+    <li>every page works with a keyboard alone, with a visible focus outline;</li>
+    <li>every form field has a label, and errors say what to fix;</li>
+    <li>text has strong contrast against its background;</li>
+    <li>pages work on small phones and when zoomed to 200%;</li>
+    <li>motion is kept to a minimum, and switched off if your device asks for reduced motion.</li>
+  </ul>
+
+  <h2>Experiences</h2>
+  <p>
+    Each experience page lists what we know about the venue. If you need step-free access, seating, a quieter spot or
+    anything else, tell us when you reserve and we’ll do our best to arrange it, or tell you honestly if we can’t.
+  </p>
+
+  <h2>Tell us about a barrier</h2>
+  <p>
+    If something on this site or at an experience doesn’t work for you, email
+    <a href={`mailto:${site.email}`}>{site.email}</a>. We read every message and will reply.
+  </p>
+</Prose>

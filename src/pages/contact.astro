@@ -1,12 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import ContactForm from '../components/ContactForm.astro';
-import { site, href } from '../data/site';
+import { site, loop, href } from '../data/site';
 ---
 
 <Base
   title="Contact"
-  description="Get in touch with Desert Social in Gilbert and the East Valley, Arizona. Send a message, email us, or find us on Instagram."
+  description="Get in touch with Desert Social Club in Gilbert and the East Valley, Arizona. Send a message, email us, or find us on Instagram."
 >
   <header class="page-head">
     <div class="wrap">
@@ -44,6 +44,7 @@ import { site, href } from '../data/site';
         </div>
         <div>
           <p class="label">Looking for something else?</p>
+          <p><a href={href(loop.path)}>Stay in the loop</a></p>
           <p><a href={href('/membership/#apply')}>Apply for membership</a></p>
           <p><a href={href('/partners/#inquire')}>Partner with us</a></p>
         </div>

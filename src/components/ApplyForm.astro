@@ -1,47 +1,47 @@
 ---
+// Membership application (spec 12.3). Tag: Applicant.
 import Form from './Form.astro';
 import Field from './Field.astro';
-import { interests } from '../data/forms';
+import Choices from './Choices.astro';
+import Consent from './Consent.astro';
+import { interests, heardFrom, consentText } from '../data/forms';
+import { href } from '../data/site';
 ---
 
 <Form
   kind="membership"
+  source="membership_application"
   submitLabel="Send application"
   doneTitle="Your application is in."
-  doneText="We read every one ourselves. If it looks like a fit, we’ll be in touch using the details you gave us. Nothing is charged until you’ve been accepted and decided to join."
+  doneText="We read every application ourselves and we’ll reply by email either way. Nothing is charged unless you’re accepted and decide to join."
 >
-  <Field name="full_name" label="Full name" required autocomplete="name" half />
-  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" half />
-  <Field name="phone" label="Phone" type="tel" required autocomplete="tel" inputmode="tel" maxlength={30} half />
-  <Field name="profession" label="Business or profession" required autocomplete="organization-title" half />
-  <Field
-    name="instagram"
-    label="Instagram or other social"
-    maxlength={120}
-    hint="A handle or a link. It helps us put a face to the name."
-  />
-
-  <fieldset class="choice-group" data-required-group>
-    <legend>What are you most interested in?</legend>
-    <div class="choices">
-      {
-        interests.map((item) => (
-          <label class="choice">
-            <input type="checkbox" name="interests" value={item} />
-            <span>{item}</span>
-          </label>
-        ))
-      }
-    </div>
-    <p class="field__error" data-error hidden></p>
-  </fieldset>
+  <Field name="first_name" label="First name" required autocomplete="given-name" maxlength={80} half />
+  <Field name="last_name" label="Last name" required autocomplete="family-name" maxlength={80} half />
+  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" maxlength={254} half />
+  <Field name="city" label="City" required autocomplete="address-level2" maxlength={80} half />
+  <Field name="phone" label="Mobile" type="tel" autocomplete="tel" inputmode="tel" maxlength={30} half />
+  <Field name="instagram" label="Instagram" maxlength={120} hint="A handle helps us put a face to the name." half />
+  <Field name="occupation" label="What you do" autocomplete="organization-title" maxlength={120} half />
+  <Field name="company" label="Company" autocomplete="organization" maxlength={120} half />
 
   <Field
     name="reason"
-    label="Why Desert Social?"
+    label="Why do you want to join?"
     type="textarea"
     required
     maxlength={2000}
     hint="A few honest sentences beat a polished paragraph."
   />
+  <Choices name="interests" legend="What kinds of experiences interest you?" options={interests} required />
+  <Field name="heard_from" label="How did you hear about us?" type="select" options={heardFrom} />
+
+  <Consent name="standards_ack" required>
+    I’ve read the <a href={href('/standards/')} target="_blank" rel="noopener">community standards</a> and will
+    follow them.
+  </Consent>
+  <Consent name="consent_privacy" required>
+    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
+    contacted about my application.
+  </Consent>
+  <Consent name="consent_email">{consentText.email}</Consent>
 </Form>

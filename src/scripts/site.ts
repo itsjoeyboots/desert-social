@@ -1,4 +1,18 @@
-// Header state, mobile menu, scroll reveal. Forms live in forms.ts.
+// Header state, mobile menu, scroll reveal, campaign tags. Forms live in forms.ts.
+
+// Keep utm_* tags from the landing URL for this tab, so a sign-up on a later
+// page is still attributed (read by forms.ts). No cookies, nothing personal.
+try {
+  const params = new URLSearchParams(location.search);
+  const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].filter((k) => params.get(k));
+  if (keys.length) {
+    const utm: Record<string, string> = {};
+    for (const k of keys) utm[k.slice(4)] = params.get(k)!.slice(0, 120);
+    sessionStorage.setItem('dsc-utm', JSON.stringify(utm));
+  }
+} catch {
+  /* storage can be blocked; attribution is optional */
+}
 
 const header = document.querySelector<HTMLElement>('[data-header]');
 const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
@@ -32,7 +46,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 // Leaving the phone layout with the menu open would strand the scroll lock.
-window.matchMedia('(min-width: 56.01rem)').addEventListener('change', (e) => {
+window.matchMedia('(min-width: 64.01rem)').addEventListener('change', (e) => {
   if (e.matches) setMenu(false);
 });
 

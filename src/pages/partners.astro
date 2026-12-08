@@ -1,155 +1,248 @@
 ---
 import Base from '../layouts/Base.astro';
-import PartnerForm from '../components/PartnerForm.astro';
-import { sponsorPackages } from '../data/forms';
+import SponsorForm from '../components/SponsorForm.astro';
+import { sponsorTiers, sponsorBenefits } from '../data/forms';
+import { events, capacityOf } from '../data/events';
 import { usd } from '../data/membership';
 
-const who = ['Venues', 'Automotive businesses', 'Local businesses', 'Brands', 'Sponsors', 'Hosts and creatives'];
+// Spec 7.4: four ways to partner, kept separate.
+const ways = [
+  {
+    title: 'Event sponsor',
+    text: 'Support one experience. Pick a tier below; benefits are agreed in writing and delivered on the night.',
+  },
+  {
+    title: 'Founding sponsor',
+    text: 'Support the first year. A written schedule of what you get and when, not just a logo everywhere.',
+  },
+  {
+    title: 'Venue partner',
+    text: 'Host an experience at your rooftop, restaurant, showroom or space. We bring a small, hosted group.',
+  },
+  {
+    title: 'In-kind partner',
+    text: 'Contribute a product, a tasting or a service instead of cash, with recognition to match.',
+  },
+];
+
+// Spec 9.2.
+const rules = [
+  'Benefits are agreed in writing, tracked and delivered. No vague promises.',
+  'Sponsors never receive attendee contact details unless an attendee chooses to share them.',
+  'Time on the mic is short and has to suit a social evening.',
+  'We keep sponsors per experience few, and avoid two in the same category where we can.',
+];
+
+const firstCapacity = events[0] ? capacityOf(events[0]) : null;
 ---
 
 <Base
   title="Partners"
-  description="Sponsor or partner with Desert Social in Gilbert and the East Valley. Four sponsor packages from $250, plus venue and brand collaborations. Send an inquiry."
+  description="Sponsor, host or partner with Desert Social Club in Gilbert and the East Valley. Event and founding sponsorships from $250, venue and in-kind partnerships."
 >
   <header class="page-head">
     <div class="wrap">
       <p class="label" data-reveal>Partners</p>
       <h1 class="display" data-reveal style="--d:.06s">Built with people who <em>do things well.</em></h1>
       <p class="lede" data-reveal style="--d:.12s">
-        We work with businesses, venues and brands our members would want to know about anyway. Sponsor an
-        event, host one, or pitch something of your own.
+        We work with local venues, brands and businesses our members would want to know about anyway. Sponsor an
+        experience, host one, or support the first year.
       </p>
-      <ul class="tags" data-reveal style="--d:.16s" aria-label="Who we work with">
-        {who.map((w) => <li>{w}</li>)}
-      </ul>
     </div>
   </header>
 
-  <section class="section" id="sponsor">
+  <section class="section section--flush">
     <div class="wrap grid">
-      <p class="label col-label" data-reveal>Sponsor packages</p>
+      <p class="label col-label" data-reveal>Ways to partner</p>
       <div class="col-main">
-        <div class="packages">
+        <ul class="rows" data-reveal>
           {
-            sponsorPackages.map((p) => (
-              <article class:list={['package', { 'package--top': p.id === 'founding' }]} data-reveal>
-                <header class="package__head">
-                  <h2 class="package__name">{p.name}</h2>
-                  <p class="package__price">{usd(p.price)}</p>
-                </header>
-                <ul class="package__list">
-                  {p.includes.map((item) => (
-                    <li>{item}</li>
-                  ))}
-                </ul>
-              </article>
+            ways.map((w) => (
+              <li class="row">
+                <h2 class="row__title">{w.title}</h2>
+                <p class="row__text">{w.text}</p>
+              </li>
             ))
           }
-        </div>
-        <p class="small note" data-reveal>
-          Pick a package in the form below. We’ll talk it through first, then email a Stripe invoice you can pay by card or bank.
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Who you’d meet</p>
+      <div class="col-main">
+        <h2 class="title section-title" data-reveal>The honest numbers.</h2>
+        <p class="lede soft" data-reveal>
+          We’re new, so there’s no audience figure to quote yet.
+          {firstCapacity && ` Our first experience is planned for up to ${firstCapacity} guests.`} Guests are East Valley
+          adults who chose a hosted social evening over a mixer. After each experience we’ll share the real attendance
+          with our sponsors, never an estimate.
         </p>
       </div>
     </div>
   </section>
 
-  <section class="section section--flush" id="inquire">
+  <section class="section" id="sponsor">
     <div class="wrap grid">
-      <div class="col-label" data-reveal>
-        <p class="label">Inquire</p>
-        <p class="small aside">
-          If it isn’t right for our members, we’ll say so and say why.
+      <p class="label col-label" data-reveal>Sponsorship</p>
+      <div class="col-main">
+        <h2 class="title section-title" data-reveal>Compare the tiers.</h2>
+        <div class="table-scroll" data-reveal tabindex="0" role="region" aria-label="Sponsorship tiers compared">
+          <table class="tiers">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">Benefit</span></th>
+                {
+                  sponsorTiers.map((t) => (
+                    <th scope="col">
+                      <span class="tiers__name">{t.name}</span>
+                      <span class="tiers__price">{usd(t.price)}</span>
+                    </th>
+                  ))
+                }
+              </tr>
+            </thead>
+            <tbody>
+              {
+                sponsorBenefits.map((row) => (
+                  <tr>
+                    <th scope="row">{row.benefit}</th>
+                    {row.cells.map((c) => (
+                      <td>{c === '—' ? <span aria-label="Not included">—</span> : c}</td>
+                    ))}
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="small note" data-reveal>
+          Event, Community and Presenting are per experience; Founding covers the year. We talk it through first,
+          then send a Stripe invoice you can pay by card or bank transfer.
         </p>
       </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>How we work</p>
+      <div class="col-main">
+        <ul class="rule-list" data-reveal>
+          {rules.map((r) => <li>{r}</li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tone-bone" id="inquire">
+    <div class="wrap grid">
+      <div class="col-label" data-reveal>
+        <p class="label">Start a partnership conversation</p>
+        <p class="small aside">If it isn’t right for our members, we’ll say so and say why.</p>
+      </div>
       <div class="col-main" data-reveal>
-        <h2 class="display form-title">Start the conversation.</h2>
-        <PartnerForm />
+        <h2 class="display form-title">Tell us what you have in mind.</h2>
+        <SponsorForm />
       </div>
     </div>
   </section>
 </Base>
 
 <style>
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 2rem;
+  .section--flush {
+    padding-top: 0;
   }
-  .tags li {
-    padding: 0.45rem 0.9rem;
-    border: 1px solid var(--rule-strong);
-    font-size: 0.9rem;
+  .section-title {
+    margin-bottom: clamp(1.25rem, 2.5vw, 1.75rem);
+    font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem);
+  }
+  .soft {
+    color: var(--fg-soft);
+    max-width: 38rem;
+  }
+  .table-scroll {
+    overflow-x: auto;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .table-scroll:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .tiers {
+    width: 100%;
+    min-width: 44rem;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  .tiers th,
+  .tiers td {
+    padding: 0.9rem 0.75rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: top;
+  }
+  .tiers thead th {
+    vertical-align: bottom;
+  }
+  .tiers thead th:last-child,
+  .tiers td:last-child {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .tiers__name {
+    display: block;
+    font-size: var(--t-label);
+    font-weight: 500;
+    font-stretch: 112%;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
     color: var(--fg-soft);
   }
-  #inquire {
-    scroll-margin-top: 4rem;
-    border-top: 1px solid var(--rule);
-  }
-  .packages {
-    display: grid;
-    gap: 1rem;
-  }
-  @media (min-width: 48rem) {
-    .packages {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .package {
-    display: grid;
-    align-content: start;
-    gap: 1rem;
-    padding: clamp(1.25rem, 2.5vw, 1.75rem);
-    border: 1px solid var(--rule-strong);
-    background: var(--bg-raised);
-  }
-  .package--top {
-    border-color: var(--accent);
-  }
-  .package__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 1rem;
-    padding-bottom: 0.9rem;
-    border-bottom: 1px solid var(--rule);
-  }
-  .package__name {
+  .tiers__price {
+    display: block;
+    margin-top: 0.35rem;
     font-family: var(--serif);
-    font-size: 1.35rem;
-    font-weight: 330;
-    line-height: 1.15;
-  }
-  .package__price {
-    font-family: var(--serif);
-    font-size: 1.9rem;
+    font-size: 1.75rem;
     font-weight: 280;
     line-height: 1;
     color: var(--accent);
   }
-  .package__list {
-    display: grid;
-    gap: 0.4rem;
-    font-size: 0.95rem;
+  .tiers tbody th {
+    font-weight: 500;
+    width: 22%;
+  }
+  .tiers td {
     color: var(--fg-soft);
-  }
-  .package__list li {
-    position: relative;
-    padding-left: 1.1rem;
-  }
-  .package__list li::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0.75em;
-    width: 0.55rem;
-    height: 1px;
-    background: var(--accent);
   }
   .note {
     margin-top: 1.25rem;
+    max-width: 40rem;
   }
-  #sponsor {
+  .rule-list {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 40rem;
+  }
+  .rule-list li {
+    position: relative;
+    padding-left: 1.5rem;
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+  .rule-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.75rem;
+    height: 1px;
+    background: var(--accent);
+  }
+  #sponsor,
+  #inquire {
     scroll-margin-top: 4rem;
   }
   .aside {

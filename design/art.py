@@ -1,4 +1,4 @@
-"""Desert Social artwork generator ("Horizon Ledger", see design/horizon-ledger.md).
+"""Desert Social Club artwork generator ("Horizon Ledger", see design/horizon-ledger.md).
 
 Draws a low sun over an East Valley ridge as fine ruled lines, then writes:
   public/art/sunset-wide.webp     2400x1350  event hero, desktop
@@ -231,7 +231,7 @@ def poster(W, H, horizon, ledge, title_y, out):
     y = m + cap.size
     wm = tracked(d, (m, y), 'DESERT', cap, BONE, 0.24)
     d.line([(m + wm + cap.size * 0.55, y - cap.size * 0.36), (m + wm + cap.size * 1.75, y - cap.size * 0.36)], fill=COPPER, width=2)
-    tracked(d, (m + wm + cap.size * 2.3, y), 'SOCIAL', cap, BONE, 0.24)
+    tracked(d, (m + wm + cap.size * 2.3, y), 'SOCIAL CLUB', cap, BONE, 0.24)
     tracked(d, (W - m, y), 'EVENT 001', cap, SAND, 0.24, 'rs')
 
     # Title.
@@ -239,7 +239,7 @@ def poster(W, H, horizon, ledge, title_y, out):
     tracked(d, (m - title.size * 0.03, ty), 'Sunset', title, BONE, -0.025)
     tracked(d, (m - title.size * 0.03, ty + title.size * 0.92), 'Social.', titlei, COPPER, -0.02)
     ly = ty + title.size * 0.92 + lede.size * 2.1
-    for k, line in enumerate(['A rooftop evening for ambitious,', 'interesting people.']):
+    for k, line in enumerate(['A hosted rooftop evening', 'at golden hour.']):
         d.text((m, ly + k * lede.size * 1.32), line, font=lede, fill=SAND, anchor='ls')
 
     # Base: facts on the ledge.
@@ -277,9 +277,9 @@ def main():
         os.path.join(art, 'sunset-900.webp'), quality=84, method=6)
 
     share(1200, 630, os.path.join(ROOT, 'public', 'og.png'),
-          ('Good company is built', 'in person.'), 'GILBERT · EAST VALLEY, ARIZONA', 'DESERT — SOCIAL')
+          ('Meet great people.', 'Do interesting things.'), 'GILBERT · EAST VALLEY, ARIZONA', 'DESERT — SOCIAL CLUB')
     share(1200, 630, os.path.join(art, 'og-sunset-social.png'),
-          ('Sunset Social.', 'A rooftop evening.'), 'GILBERT · EAST VALLEY · DATE SOON', 'DESERT SOCIAL · EVENT 001')
+          ('Sunset Social.', 'A hosted rooftop evening.'), 'GILBERT · EAST VALLEY · DATE SOON', 'DESERT SOCIAL CLUB · EVENT 001')
 
     poster(1080, 1350, horizon=0.63, ledge=0.86, title_y=0.25, out=os.path.join(out, 'sunset-social-post.png'))
     poster(1080, 1920, horizon=0.64, ledge=0.88, title_y=0.27, out=os.path.join(out, 'sunset-social-story.png'))

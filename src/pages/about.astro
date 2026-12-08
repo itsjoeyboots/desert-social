@@ -1,46 +1,50 @@
 ---
 import Base from '../layouts/Base.astro';
-import Invitation from '../components/Invitation.astro';
+import LoopClose from '../components/LoopClose.astro';
+import { href } from '../data/site';
 
 const chapters = [
   {
     label: 'Why',
     title: 'Full feeds, empty calendars.',
-    text: 'It has never been easier to stay in touch and never harder to actually meet anyone. Most events don’t help: you stand in a crowd, trade a few names and go home.',
+    text: 'It has never been easier to stay in touch, or harder to actually meet people. Most events don’t help: you stand in a crowd, trade a few names and go home. Adults need better ways to build a community in real life.',
   },
   {
-    label: 'How we host',
-    title: 'People in a room, on purpose.',
-    text: 'Small groups, settings with character, a guest list put together with care. This grew out of car culture, and a good drive is still one of the easiest ways to start talking. But you don’t need a car to belong here.',
+    label: 'What’s different',
+    title: 'Hosted, not handed a name tag.',
+    text: 'Every experience has a host, something to do together and a guest list kept small on purpose. Nobody pitches and nobody recruits. This grew out of car culture, and a good drive is still an easy way to start talking. You don’t need a car to belong.',
   },
   {
     label: 'Where it’s going',
-    title: 'One good night at a time.',
-    text: 'More kinds of gatherings, partnerships with venues and businesses we respect, and in time a place of our own. We’d rather build it properly than quickly.',
+    title: 'Partner venues first. A place of our own later.',
+    text: 'We’ll host at venues we respect while the community grows. A clubhouse comes only once members are asking for one, not before. We’d rather build it properly than quickly.',
   },
 ];
 
-const rules = [
-  { title: 'Show up.', text: 'A community is the people who come.' },
-  { title: 'Be generous.', text: 'With introductions, attention and what you know.' },
-  { title: 'Leave the ego outside.', text: 'How you carry what you’ve built matters more.' },
-  { title: 'No selling from the stage.', text: 'If the work is good, people will ask.' },
+// Spec 1.5: values, as they show up at an experience.
+const values = [
+  { title: 'Belonging', text: 'You can arrive knowing no one. Hosts make introductions and break up cliques.' },
+  { title: 'Experience first', text: 'The evening, the setting and the activity come first. No forced networking exercises.' },
+  { title: 'Private, not pretentious', text: 'Small and curated to protect the experience, never to look important.' },
+  { title: 'No hard selling', text: 'No pitching, no recruiting, no treating guests as prospects.' },
+  { title: 'Local', text: 'Arizona venues, Arizona people, and partners we’d recommend anyway.' },
+  { title: 'Privacy and trust', text: 'We never sell member details, and there’s no public member list.' },
 ];
 ---
 
 <Base
   title="About"
-  description="Why Desert Social exists: real-world connection for people who would rather meet in person. What we believe and how we host."
+  description="Why Desert Social Club exists: hosted Arizona experiences for people who want real connection, not another networking event. Our values, standards and plans."
 >
   <header class="page-head">
     <div class="wrap">
       <p class="label" data-reveal>About</p>
       <h1 class="display" data-reveal style="--d:.06s">
-        The best things in most lives started <em>in a room</em> with the right people.
+        Real community still happens <em>in person.</em>
       </h1>
       <p class="lede" data-reveal style="--d:.12s">
-        A job, a business partner, a friend who became family. None of it began with a follow request. Desert
-        Social exists to make more of those rooms.
+        Desert Social Club brings together interesting, community-minded people through curated Arizona
+        experiences. It’s built for genuine connection, not forced networking.
       </p>
     </div>
   </header>
@@ -63,26 +67,31 @@ const rules = [
 
   <section class="section">
     <div class="wrap grid">
-      <p class="label col-label" data-reveal>House rules</p>
+      <p class="label col-label" data-reveal>What we value</p>
       <div class="col-main">
         <ul class="rows" data-reveal>
           {
-            rules.map((r) => (
+            values.map((v) => (
               <li class="row">
-                <h3 class="row__title">{r.title}</h3>
-                <p class="row__text">{r.text}</p>
+                <h3 class="row__title">{v.title}</h3>
+                <p class="row__text">{v.text}</p>
               </li>
             ))
           }
         </ul>
         <p class="standards" data-reveal>
-          What we encourage: friendly conversations, quality connections, inclusiveness and professionalism.
+          Come to enjoy the experience and meet good people. Sales pitches, aggressive recruiting, harassment, and
+          treating the guest list as a lead list are not part of Desert Social Club. Be respectful, be curious,
+          and help others feel welcome.
+        </p>
+        <p class="standards__link" data-reveal>
+          <a class="arrow-link" href={href('/standards/')}>Read the community standards</a>
         </p>
       </div>
     </div>
   </section>
 
-  <Invitation />
+  <LoopClose label="Join the community" button="Join the community" />
 </Base>
 
 <style>
@@ -107,8 +116,11 @@ const rules = [
     margin-block: 1rem 0.9rem;
     font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.2rem);
   }
-  .standards {
+  .standards__link {
     margin-top: 1.5rem;
+  }
+  .standards {
+    margin-top: 2rem;
     font-family: var(--serif);
     font-size: 1.2rem;
     color: var(--fg-soft);

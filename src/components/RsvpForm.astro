@@ -1,7 +1,11 @@
 ---
+// Request access to one experience (spec 22: public teaser, details after
+// approval or purchase). Tag: Waitlist + the event.
 import Form from './Form.astro';
 import Field from './Field.astro';
-import { partySizes } from '../data/forms';
+import Consent from './Consent.astro';
+import { partySizes, consentText } from '../data/forms';
+import { href } from '../data/site';
 
 interface Props {
   event: string;
@@ -11,19 +15,25 @@ const { event } = Astro.props;
 
 <Form
   kind="rsvp"
-  submitLabel="Save my spot on the list"
-  doneTitle="You’re on the list."
-  doneText="You’ll hear first when the date and venue are set, and you’ll get first shot at tickets before they go public."
+  source={`event_${event}`}
+  submitLabel="Request access"
+  doneTitle="Request received."
+  doneText="You’ll hear from us when the date and venue are set, before places open to the public."
 >
   <input type="hidden" name="event" value={event} />
-  <Field name="full_name" label="Your name" required autocomplete="name" half />
-  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" half />
-  <Field name="phone" label="Phone" type="tel" autocomplete="tel" inputmode="tel" maxlength={30} half hint="For a text when tickets open." />
+  <Field name="first_name" label="First name" required autocomplete="given-name" maxlength={80} half />
+  <Field name="last_name" label="Last name" required autocomplete="family-name" maxlength={80} half />
+  <Field name="email" label="Email" type="email" required autocomplete="email" inputmode="email" maxlength={254} half />
   <Field name="party_size" label="How many of you?" type="select" options={partySizes} required half />
   <label class="choice rsvp-vip">
     <input type="checkbox" name="vip" value="yes" />
     <span>I’m interested in VIP</span>
   </label>
+  <Consent name="consent_privacy" required>
+    I’ve read the <a href={href('/privacy/')} target="_blank" rel="noopener">privacy policy</a> and agree to be
+    contacted about this experience.
+  </Consent>
+  <Consent name="consent_email">{consentText.email}</Consent>
 </Form>
 
 <style>

@@ -1,0 +1,59 @@
+---
+import Prose from '../components/Prose.astro';
+import { site, href } from '../data/site';
+---
+
+<Prose
+  title="Terms"
+  label="Terms · December 2026"
+  heading="The terms, in plain English."
+  description="The terms for using the Desert Social Club website, reserving a place at an experience, and membership."
+>
+  <p class="draft">
+    Draft for the owner’s review, ideally with a lawyer, before launch.
+  </p>
+
+  <h2>Who we are</h2>
+  <p>
+    {site.name} (“we”) runs this website and hosts social experiences in Arizona. Contact:
+    <a href={`mailto:${site.email}`}>{site.email}</a>.
+  </p>
+
+  <h2>Experiences</h2>
+  <ul>
+    <li>A reservation is for the named guest. Each experience page lists what’s included, the time, and any age or venue requirements.</li>
+    <li>Venues set their own rules, including for alcohol and any optional activity. You agree to follow them, and to sign the venue’s waiver where one is required.</li>
+    <li>Optional activities are your choice. Take part only if you meet the venue’s requirements.</li>
+    <li>We may change the timing, running order or venue details. If we cancel or change the date, see our <a href={href('/refunds/')}>refund policy</a>.</li>
+    <li>Our <a href={href('/standards/')}>community standards</a> apply at every experience. We may ask anyone who doesn’t follow them to leave.</li>
+  </ul>
+
+  <h2>Membership</h2>
+  <ul>
+    <li>Membership is by application. We decide each one ourselves and don’t have to give reasons.</li>
+    <li>Founding membership is billed yearly through Stripe and renews automatically until you cancel. You can cancel any time from the secure Stripe page; it then won’t renew.</li>
+    <li>Membership is personal and can’t be transferred.</li>
+    <li>We may end a membership for a serious or repeated breach of the community standards.</li>
+  </ul>
+
+  <h2>Sponsors and partners</h2>
+  <p>A written agreement for each sponsorship or partnership sets out what’s included. If it conflicts with this page, the agreement wins.</p>
+
+  <h2>The website</h2>
+  <ul>
+    <li>Please don’t misuse the forms, try to access what isn’t yours, or copy the site’s content or artwork.</li>
+    <li>We work to keep the information here accurate, but details can change before an experience.</li>
+  </ul>
+
+  <h2>Liability</h2>
+  <p>
+    We take care in choosing venues and partners, but we don’t run their premises or activities. As far as the law
+    allows, we’re not liable for indirect losses, and our liability for anything else is limited to what you paid us
+    for the experience or membership concerned. Nothing here limits liability that can’t legally be limited.
+  </p>
+
+  <h2>Changes and law</h2>
+  <p>
+    We may update these terms; the date at the top shows the latest version. Arizona law applies.
+  </p>
+</Prose>

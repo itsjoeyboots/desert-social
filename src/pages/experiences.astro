@@ -1,53 +1,101 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Invitation from '../components/Invitation.astro';
+import ExperienceCard from '../components/ExperienceCard.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
+import { show } from '../data/site';
+import { events } from '../data/events';
 
+const upcoming = show.event ? events : [];
 const entries = (await getCollection('experiences')).sort((a, b) => a.data.order - b.data.order);
-const experiences = await Promise.all(
-  entries.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
-);
+const formats = await Promise.all(entries.map(async (entry) => ({ entry, Content: (await render(entry)).Content })));
 ---
 
 <Base
   title="Experiences"
-  description="How Desert Social spends time together: drives, dinners, business meetups, private gatherings and collaborations with local partners."
+  description="Hosted experiences around Gilbert and the East Valley: rooftop socials, dinners, drives and collaborations with local partners. Request an invitation."
 >
   <header class="page-head">
     <div class="wrap">
       <p class="label" data-reveal>Experiences</p>
       <h1 class="display" data-reveal style="--d:.06s">Reasons to be <em>in the same place.</em></h1>
       <p class="lede" data-reveal style="--d:.12s">
-        Five ways we spend time together. Dates go to members first.
+        Small, hosted experiences around the East Valley. Some are open to the public; some are for members and
+        their guests.
       </p>
     </div>
   </header>
 
-  <section class="section section--list">
-    <div class="wrap">
-      {
-        experiences.map(({ entry, Content }) => (
-          <article class="exp" id={entry.id} data-reveal>
-            <div class="exp__head">
-              <h2 class="title">{entry.data.title}</h2>
-              <p class="label">{entry.data.kind}</p>
+  <section class="section section--flush" id="upcoming">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Upcoming</p>
+      <div class="col-main">
+        {
+          upcoming.length ? (
+            <ul class="upcoming">
+              {upcoming.map((e) => (
+                <li data-reveal>
+                  <ExperienceCard event={e} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div class="invite" data-reveal>
+              <h2 class="title invite__title">Request an invitation.</h2>
+              <p class="lede invite__text">
+                Nothing is open to the public right now. The first experiences are being planned, and invitations
+                go to this list first.
+              </p>
+              <WaitlistForm source="experiences_invitation" submitLabel="Request an invitation" />
             </div>
-            <div class="exp__body">
-              <Content />
-            </div>
-          </article>
-        ))
-      }
+          )
+        }
+      </div>
     </div>
   </section>
 
-  <Invitation />
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>What we’re planning</p>
+      <div class="col-main">
+        {
+          formats.map(({ entry, Content }) => (
+            <article class="exp" id={entry.id} data-reveal>
+              <div class="exp__head">
+                <h2 class="title">{entry.data.title}</h2>
+                <p class="label">{entry.data.kind}</p>
+              </div>
+              <div class="exp__body">
+                <Content />
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
 </Base>
 
 <style>
-  .section--list {
+  .section--flush {
     padding-top: 0;
   }
+  .upcoming {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .invite__title {
+    font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem);
+  }
+  .invite__text {
+    margin-block: 1rem clamp(2rem, 4vw, 2.75rem);
+    color: var(--fg-soft);
+    max-width: 36rem;
+  }
+  #upcoming {
+    scroll-margin-top: 4rem;
+  }
+
   .exp {
     display: grid;
     gap: 0.75rem 2rem;
@@ -65,7 +113,7 @@ const experiences = await Promise.all(
     color: var(--fg-soft);
     max-width: var(--measure);
   }
-  @media (min-width: 52rem) {
+  @media (min-width: 64rem) {
     .exp {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     }

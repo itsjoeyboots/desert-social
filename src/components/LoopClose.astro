@@ -1,0 +1,41 @@
+---
+// Closes most pages with the primary action (spec 22): Stay in the Loop.
+import { loop, href } from '../data/site';
+
+interface Props {
+  label?: string;
+  title?: string;
+  text?: string;
+  button?: string;
+}
+const {
+  label = 'Stay in the loop',
+  title = 'Hear about the next one first.',
+  text = 'Invitations and club news, nothing else. Unsubscribe any time.',
+  button = loop.label,
+} = Astro.props;
+---
+
+<section class="section tone-bone loop-close">
+  <div class="wrap grid">
+    <p class="label col-label" data-reveal>{label}</p>
+    <div class="col-main">
+      <h2 class="display" data-reveal>{title}</h2>
+      <p class="lede loop-close__text" data-reveal>{text}</p>
+      <div class="btn-row" data-reveal>
+        <a class="btn" href={href(loop.path)}>{button}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .loop-close__text {
+    margin-top: clamp(1.25rem, 2.5vw, 1.75rem);
+    color: var(--fg-soft);
+    max-width: 34rem;
+  }
+  .loop-close .btn-row {
+    margin-top: clamp(1.75rem, 3.5vw, 2.5rem);
+  }
+</style>

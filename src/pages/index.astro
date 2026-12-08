@@ -1,11 +1,30 @@
 ---
-import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Invitation from '../components/Invitation.astro';
+import ExperienceCard from '../components/ExperienceCard.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
 import { site, href, show } from '../data/site';
-import { nextEvent, whenLine, whereLine } from '../data/events';
+import { founding, usd } from '../data/membership';
+import { nextEvent } from '../data/events';
 
-const experiences = (await getCollection('experiences')).sort((a, b) => a.data.order - b.data.order);
+// Spec 6.2 "How it feels".
+const feels = [
+  {
+    title: 'Hosted introductions',
+    text: 'A host greets you and makes introductions, so you can arrive knowing no one.',
+  },
+  {
+    title: 'Something to do together',
+    text: 'A tasting, a drive, a long table. Conversation starts on its own when there’s something to share.',
+  },
+  {
+    title: 'Good local venues',
+    text: 'Rooftops, restaurants and roads around the East Valley, chosen for the setting and the people who run them.',
+  },
+  {
+    title: 'No hard selling',
+    text: 'No pitches, no recruiting, and nobody treating the guest list as a lead list.',
+  },
+];
 ---
 
 <Base>
@@ -17,14 +36,15 @@ const experiences = (await getCollection('experiences')).sort((a, b) => a.data.o
     <div class="wrap hero__inner">
       <p class="label" data-reveal>{site.location}</p>
       <h1 class="hero-title" data-reveal style="--d:.08s">
-        Good company is built <em>in person.</em>
+        Meet great people. <em>Do interesting things.</em>
       </h1>
       <p class="lede" data-reveal style="--d:.16s">
-        A community for people who build things and would rather meet across a table than through a screen.
+        Desert Social Club creates curated Arizona experiences for people who want genuine connection, a stronger
+        local community, and memorable nights beyond another networking event.
       </p>
       <div class="hero__actions" data-reveal style="--d:.22s">
-        <a class="btn" href={href('/membership/#apply')}>Apply for membership</a>
-        <a class="arrow-link" href="#what">What it is</a>
+        <a class="btn" href="#stay-in-the-loop">Stay in the loop</a>
+        <a class="arrow-link" href={href('/membership/')}>Explore membership</a>
       </div>
     </div>
   </section>
@@ -33,74 +53,136 @@ const experiences = (await getCollection('experiences')).sort((a, b) => a.data.o
     <div class="wrap grid">
       <p class="label col-label" data-reveal>What it is</p>
       <div class="col-main stack" style="--stack:1.75rem">
-        <h2 class="display" data-reveal>A social network that exists in the real world.</h2>
+        <h2 class="display" data-reveal>A social club, <em>not a networking event.</em></h2>
         <p class="lede" data-reveal>
-          We bring good people together over long dinners, early drives and conversations worth staying for.
-          Friendships, introductions and the occasional deal follow on their own.
+          We bring together interesting, community-minded people for hosted evenings, drives and dinners around
+          the East Valley. You come for the experience and the company. Friendships follow. If work comes up,
+          that’s a bonus, never the point.
         </p>
         <dl class="facts" data-reveal>
           <div>
-            <dt class="label">Who it’s for</dt>
-            <dd>Founders and owners, professionals, drivers and collectors, investors, creatives.</dd>
+            <dt class="label">What it is</dt>
+            <dd>Small, hosted experiences at good local venues, with a guest list kept small on purpose.</dd>
           </div>
           <div>
             <dt class="label">What it isn’t</dt>
-            <dd>Not a car club. Not a networking group. Not a country club.</dd>
+            <dd>Not a referral group, a chamber mixer or a ticket-discount club. Nobody is there to sell to you.</dd>
           </div>
         </dl>
-        <p data-reveal><a class="arrow-link" href={href('/about/')}>Why we started</a></p>
       </div>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap grid">
-      <p class="label col-label" data-reveal>Experiences</p>
+      <p class="label col-label" data-reveal>Coming up</p>
       <div class="col-main">
-        <ul class="rows" data-reveal>
-          {
-            experiences.map((e) => (
-              <li>
-                <a class="row row--link" href={href(`/experiences/#${e.id}`)}>
-                  <span class="row__title">{e.data.title}</span>
-                  <span class="row__text">{e.data.summary}</span>
-                </a>
-              </li>
-            ))
-          }
-        </ul>
+        {
+          show.event && nextEvent ? (
+            <div data-reveal>
+              <ExperienceCard event={nextEvent} />
+            </div>
+          ) : (
+            <div class="stack invite" style="--stack:1.5rem">
+              <h2 class="title invite__title" data-reveal>The first experiences are being planned now.</h2>
+              <p class="lede invite__text" data-reveal>
+                Small groups, good venues and a host at every one. Details go to the list first, and some
+                evenings are by invitation only.
+              </p>
+              <p data-reveal>
+                <a class="btn btn--ghost" href="#stay-in-the-loop">Request an invitation</a>
+              </p>
+            </div>
+          )
+        }
         <p class="more" data-reveal><a class="arrow-link" href={href('/experiences/')}>All experiences</a></p>
       </div>
     </div>
   </section>
 
-  {
-    show.event && nextEvent && (
-      <section class="section">
-        <div class="wrap grid">
-          <p class="label col-label" data-reveal>
-            Next event
-          </p>
-          <div class="col-main">
-            <a class="ev-card" href={href(`/events/${nextEvent.slug}/`)} data-reveal>
-              <img class="ev-card__art" src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" loading="lazy" />
-              <span class="ev-card__body">
-                <span class="label">{nextEvent.kind}</span>
-                <span class="ev-card__title">{nextEvent.title}</span>
-                <span class="ev-card__line">{nextEvent.positioning}</span>
-                <span class="ev-card__meta">
-                  {whenLine(nextEvent)} · {whereLine(nextEvent)}
-                </span>
-                <span class="arrow-link">RSVP and tickets</span>
-              </span>
-            </a>
-          </div>
-        </div>
-      </section>
-    )
-  }
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>How it feels</p>
+      <div class="col-main">
+        <ul class="rows" data-reveal>
+          {
+            feels.map((f) => (
+              <li class="row">
+                <h3 class="row__title">{f.title}</h3>
+                <p class="row__text">{f.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
 
-  <Invitation />
+  <section class="section tone-bone">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>{founding.name} membership</p>
+      <div class="col-main">
+        <h2 class="display" data-reveal>Help shape <em>the first chapter.</em></h2>
+        <p class="lede member__text" data-reveal>
+          Membership is for people who want to be part of this from the start: to show up, meet people properly
+          and have a say in what we do next. Every application is read by a person, and founding membership is
+          limited to the first {founding.capWords.toLowerCase()} members.
+        </p>
+        <p class="member__terms" data-reveal>
+          <span>{usd(founding.yearly)} a year</span>
+          <span>Pay only if you’re accepted</span>
+          <span>Cancel any time</span>
+        </p>
+        <div class="btn-row member__actions" data-reveal>
+          <a class="btn" href={href('/membership/')}>Explore membership</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Where it starts</p>
+      <div class="col-main stack" style="--stack:1.5rem">
+        <h2 class="title start__title" data-reveal>Built in Gilbert, one evening at a time.</h2>
+        <p class="lede start__text" data-reveal>
+          Desert Social Club grew out of East Valley car culture and the long conversations that tended to follow.
+          We’re starting small, at partner venues, with a founding group of members. A place of our own comes
+          later, and only if the community asks for one.
+        </p>
+        <p data-reveal><a class="arrow-link" href={href('/about/')}>Why we started</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--rule">
+    <div class="wrap grid">
+      <p class="label col-label" data-reveal>Partners</p>
+      <div class="col-main stack" style="--stack:1.5rem">
+        <h2 class="title start__title" data-reveal>Run a venue or a business people love?</h2>
+        <p class="lede start__text" data-reveal>
+          We work with local venues, brands and sponsors that suit the room. Sponsor an experience, host one, or
+          build something with us.
+        </p>
+        <p data-reveal>
+          <a class="arrow-link" href={href('/partners/')}>Start a partnership conversation</a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tone-bone" id="stay-in-the-loop">
+    <div class="wrap grid">
+      <div class="col-label" data-reveal>
+        <p class="label">Stay in the loop</p>
+        <p class="small aside">Invitations and club news only. Unsubscribe any time.</p>
+      </div>
+      <div class="col-main" data-reveal>
+        <h2 class="display loop__title">Hear about the next one first.</h2>
+        <WaitlistForm />
+      </div>
+    </div>
+  </section>
 </Base>
 
 <style>
@@ -170,50 +252,54 @@ const experiences = (await getCollection('experiences')).sort((a, b) => a.data.o
   .more {
     margin-top: 2rem;
   }
-  .ev-card {
-    display: grid;
-    border: 1px solid var(--rule-strong);
-    background: var(--bg-raised);
-    color: inherit;
-    text-decoration: none;
-    overflow: hidden;
+  .invite__title,
+  .start__title {
+    font-size: clamp(1.6rem, 1.25rem + 1.4vw, 2.4rem);
+    max-width: 22ch;
   }
-  .ev-card__art {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    object-position: center 70%;
-  }
-  .ev-card__body {
-    display: grid;
-    gap: 0.75rem;
-    padding: clamp(1.4rem, 3vw, 2.25rem);
-  }
-  .ev-card__title {
-    font-family: var(--serif);
-    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
-    font-weight: 300;
-    line-height: 1;
-    letter-spacing: -0.02em;
-  }
-  .ev-card__line {
+  .invite__text,
+  .start__text,
+  .member__text {
     color: var(--fg-soft);
-    max-width: 32rem;
+    max-width: 36rem;
   }
-  .ev-card__meta {
-    font-size: 0.95rem;
+  .member__text {
+    margin-top: clamp(1.25rem, 2.5vw, 1.75rem);
   }
-  .ev-card:hover {
-    border-color: var(--accent);
+  .member__terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0;
+    margin-top: 1.5rem;
+    font-size: 1.05rem;
   }
-  @media (min-width: 52rem) {
-    .ev-card {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  @media (min-width: 40.01rem) {
+    .member__terms span + span::before {
+      content: '·';
+      margin-inline: 0.75rem;
+      color: var(--accent);
     }
-    .ev-card__art {
-      aspect-ratio: auto;
-      height: 100%;
+  }
+  @media (max-width: 40rem) {
+    .member__terms {
+      flex-direction: column;
     }
+  }
+  .member__actions {
+    margin-top: clamp(1.75rem, 3.5vw, 2.5rem);
+  }
+  .section--rule {
+    border-top: 1px solid var(--rule);
+  }
+  #stay-in-the-loop {
+    scroll-margin-top: 4rem;
+  }
+  .aside {
+    margin-top: 1rem;
+    max-width: 16rem;
+  }
+  .loop__title {
+    margin-bottom: clamp(2rem, 4vw, 3rem);
   }
   /* Phones: the art sits above the words instead of behind them. */
   @media (max-width: 49.99rem) {

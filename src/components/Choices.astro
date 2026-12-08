@@ -1,0 +1,39 @@
+---
+// A group of checkboxes (interests). With `required`, at least one must be
+// ticked before the form sends.
+import type { Option } from '../data/forms';
+
+interface Props {
+  name: string;
+  legend: string;
+  options: Option[];
+  required?: boolean;
+  hint?: string;
+}
+const { name, legend, options, required = false, hint } = Astro.props;
+---
+
+<fieldset class="choice-group" data-required-group={required ? '' : undefined} data-group={name}>
+  <legend>
+    {legend}
+    {!required && <span class="field__optional">Optional</span>}
+  </legend>
+  {hint && <p class="field__hint choice-group__hint">{hint}</p>}
+  <div class="choices">
+    {
+      options.map((o) => (
+        <label class="choice">
+          <input type="checkbox" name={name} value={o.value} />
+          <span>{o.label}</span>
+        </label>
+      ))
+    }
+  </div>
+  <p class="field__error" data-error hidden></p>
+</fieldset>
+
+<style>
+  .choice-group__hint {
+    margin: -0.25rem 0 0.75rem;
+  }
+</style>

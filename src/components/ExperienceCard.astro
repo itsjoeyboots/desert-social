@@ -1,0 +1,105 @@
+---
+// One upcoming experience (spec 7.3): date, time, short description, venue
+// disclosure, capacity status, audience and access type.
+import { href } from '../data/site';
+import {
+  type EventItem,
+  whenLine,
+  timeLine,
+  whereLine,
+  disclosureLabel,
+  accessLabel,
+  capacityLabel,
+} from '../data/events';
+
+interface Props {
+  event: EventItem;
+}
+const { event } = Astro.props;
+---
+
+<a class="xp-card" href={href(`/events/${event.slug}/`)}>
+  <img class="xp-card__art" src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" loading="lazy" />
+  <span class="xp-card__body">
+    <span class="label">{event.format}</span>
+    <span class="xp-card__title">{event.title}</span>
+    <span class="xp-card__line">{event.summary}</span>
+    <dl class="xp-card__facts">
+      <div><dt>When</dt><dd>{whenLine(event)}{event.date && ` · ${timeLine(event)}`}</dd></div>
+      <div><dt>Where</dt><dd>{whereLine(event)}. {disclosureLabel[event.venueDisclosure]}.</dd></div>
+      <div><dt>Who</dt><dd>{event.audience}</dd></div>
+      <div><dt>Access</dt><dd>{accessLabel[event.access]} · {capacityLabel[event.capacityStatus]}</dd></div>
+    </dl>
+    <span class="arrow-link">See the evening</span>
+  </span>
+</a>
+
+<style>
+  .xp-card {
+    display: grid;
+    border: 1px solid var(--rule-strong);
+    background: var(--bg-raised);
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+  }
+  .xp-card:hover {
+    border-color: var(--accent);
+  }
+  .xp-card__art {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: center 70%;
+  }
+  .xp-card__body {
+    display: grid;
+    gap: 0.75rem;
+    padding: clamp(1.4rem, 3vw, 2.25rem);
+  }
+  .xp-card__title {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .xp-card__line {
+    color: var(--fg-soft);
+    max-width: 34rem;
+  }
+  .xp-card__facts {
+    display: grid;
+    gap: 0.45rem;
+    margin-block: 0.25rem 0.5rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.95rem;
+  }
+  .xp-card__facts div {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .xp-card__facts dt {
+    font-size: var(--t-label);
+    font-weight: 500;
+    font-stretch: 112%;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+    padding-top: 0.2rem;
+  }
+  .xp-card__facts dd {
+    color: var(--fg-soft);
+  }
+  @media (min-width: 52rem) {
+    .xp-card {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+    .xp-card__art {
+      aspect-ratio: auto;
+      height: 100%;
+    }
+  }
+</style>

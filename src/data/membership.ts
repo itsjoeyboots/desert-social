@@ -1,11 +1,12 @@
 // The membership offer. Every page that mentions membership reads from here.
-// To add a tier later, add another object to `tiers`: the layouts loop.
+// Only list benefits the club can deliver today (spec 7.2). Add more when
+// they are real, not before.
 
 export interface Tier {
   id: string;
   name: string;
   open: boolean;
-  cap: number;
+  cap: number; // enforced by the Stripe Payment Link (stripe/setup.mjs)
   capWords: string;
   yearly: number;
   summary: string;
@@ -22,18 +23,28 @@ export const tiers: Tier[] = [
     capWords: 'Fifty',
     yearly: 199,
     summary:
-      'One membership, open to the first fifty. Founding members are here from the start and get first claim on everything that follows.',
+      'For people who want to be part of Desert Social Club from the start: to show up, meet people properly and help shape what comes next.',
     terms: {
       billing: 'Billed once a year.',
-      cancel: 'Yes, anytime. Cancel and your membership won’t renew next year.',
+      cancel: 'Yes, any time, from the secure Stripe page. Your membership simply won’t renew.',
     },
     benefits: [
-      { title: 'Discounted event pricing', detail: 'Members pay less for every Desert Social event.' },
-      { title: 'Early registration', detail: 'Tickets open to members before anyone else.' },
-      { title: 'Member-only events', detail: 'Evenings that aren’t open to the public.' },
-      { title: 'Private member community', detail: 'A members-only space to stay in touch between events.' },
-      { title: 'Guest pricing', detail: 'Bring someone along at the member rate.' },
-      { title: 'Future venue priority', detail: 'First access to new venues and spaces as they open.' },
+      {
+        title: 'First to hear, first to reserve',
+        detail: 'Members hear about every experience before it’s announced, and can reserve before places open to anyone else.',
+      },
+      {
+        title: 'A say in what’s next',
+        detail: 'Founding members help choose where we go, what we do and who we work with.',
+      },
+      {
+        title: 'Member updates',
+        detail: 'A short note to members with what’s coming up and what we’ve learned.',
+      },
+      {
+        title: 'Your founding rate',
+        detail: 'Your yearly rate stays the same for as long as you remain a member.',
+      },
     ],
   },
 ];

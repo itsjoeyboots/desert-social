@@ -1,90 +1,111 @@
 // Options shared by the forms. The database validates against the same lists
-// (supabase/setup.sql, submit_form): keep the two in step.
+// (supabase/migrations/, submit_form_v2 and the `interests` table): keep the
+// two in step. Values are the stable slugs; labels are what people see.
 
-export const interests = [
-  'Automotive gatherings',
-  'Social events',
-  'Business networking',
-  'Private gatherings',
-  'Collaborations',
+export interface Option {
+  value: string;
+  label: string;
+}
+
+// Controlled interest vocabulary (spec 10.2, 14.2).
+export const interests: Option[] = [
+  { value: 'rooftop-socials', label: 'Rooftop socials' },
+  { value: 'food-drink', label: 'Food and drink' },
+  { value: 'cars-drives', label: 'Cars and drives' },
+  { value: 'outdoors', label: 'Outdoors' },
+  { value: 'golf', label: 'Golf' },
+  { value: 'private-dinners', label: 'Private dinners' },
+  { value: 'entrepreneurship', label: 'Entrepreneurship' },
 ];
 
-export const partnerTypes = [
-  'Venue',
-  'Automotive business',
-  'Local business',
-  'Brand',
-  'Sponsor',
-  'Individual',
-  'Something else',
+export const heardFrom: Option[] = [
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'friend', label: 'A friend or member' },
+  { value: 'event', label: 'At an experience' },
+  { value: 'partner', label: 'A partner venue or business' },
+  { value: 'search', label: 'Search' },
+  { value: 'other', label: 'Somewhere else' },
 ];
 
-export const contactTopics = ['General question', 'Membership', 'Press', 'Something else'];
-
-export const partySizes = ['1', '2', '3', '4'];
-
-// Sponsor packages, shown on the Partners page and offered in the partner form.
-export const sponsorPackages = [
-  {
-    id: 'community',
-    name: 'Community Sponsor',
-    price: 250,
-    includes: [
-      'Logo on event signage',
-      'Logo on the registration page',
-      'One social media mention',
-      'Promotional item in the giveaway area',
-      'Recognition during the sponsor thank-you',
-    ],
-  },
-  {
-    id: 'event',
-    name: 'Event Sponsor',
-    price: 500,
-    includes: [
-      'Everything in Community',
-      'Sponsor table or display area',
-      'Two event tickets',
-      'Featured social media post',
-      'Logo on event graphics',
-      'Mention in the attendee follow-up email',
-      'Business introduction during the welcome',
-    ],
-  },
-  {
-    id: 'presenting',
-    name: 'Presenting Sponsor',
-    price: 1000,
-    includes: [
-      'Everything in Event',
-      '“Presented by” branding',
-      'Premium logo placement on marketing',
-      'Four event tickets',
-      'Opportunity to provide a welcome gift',
-      'Dedicated sponsor spotlight post',
-      'Two-minute welcome message',
-      'First right of refusal for future events',
-    ],
-  },
-  {
-    id: 'founding',
-    name: 'Founding Sponsor',
-    price: 2500,
-    includes: [
-      'Recognition at every year-one event',
-      'Logo on founding member materials',
-      'Four VIP tickets to every event',
-      'Featured website placement',
-      'Ongoing social media recognition',
-      'First annual renewal option',
-      'Recognition as launch partner',
-    ],
-  },
+export const contactTopics: Option[] = [
+  { value: 'general', label: 'General question' },
+  { value: 'membership', label: 'Membership' },
+  { value: 'experiences', label: 'An experience' },
+  { value: 'press', label: 'Press' },
+  { value: 'other', label: 'Something else' },
 ];
 
-// The partner form's package choice. Must match allowed_packages in supabase/v2.sql.
-export const packageChoices = [
-  ...sponsorPackages.map((p) => `${p.name} – $${p.price.toLocaleString('en-US')}`),
-  'Not sure yet',
-  'Not a sponsorship',
+export const partySizes: Option[] = ['1', '2', '3', '4'].map((n) => ({ value: n, label: n }));
+
+// Sponsorship (spec 9). Prices match the Stripe sponsor products, which are
+// unchanged (stripe/setup.mjs).
+export const sponsorTiers = [
+  { id: 'community', name: 'Community', price: 250 },
+  { id: 'event', name: 'Event', price: 500 },
+  { id: 'presenting', name: 'Presenting', price: 1000 },
+  { id: 'founding', name: 'Founding', price: 2500 },
+] as const;
+
+// Spec 9.1 comparison table: one row per benefit, one cell per tier above.
+export const sponsorBenefits: { benefit: string; cells: [string, string, string, string] }[] = [
+  { benefit: 'Logo on the experience page', cells: ['Yes', 'Yes', 'Premium placement', 'Year-round'] },
+  { benefit: 'Social recognition', cells: ['One mention', 'Featured post', 'Dedicated spotlight', 'Ongoing, on an agreed schedule'] },
+  { benefit: 'Tickets', cells: ['Up to 1', '2 general admission', '4 in total', 'Set in the agreement'] },
+  { benefit: 'On-site presence', cells: ['Giveaway item', 'Display table', 'Premium placement', 'Priority across year-one experiences'] },
+  { benefit: 'On the night', cells: ['Thank-you', 'Introduction during the welcome', 'Welcome of up to 2 minutes', 'Recognised as a launch partner'] },
+  { benefit: 'Email inclusion', cells: ['—', 'Mention in the follow-up', 'Before and after the experience', 'Reasonable recurring inclusion'] },
+  { benefit: 'Category priority', cells: ['—', '—', 'First option on the next experience', 'First renewal conversation'] },
+  { benefit: 'Custom activation', cells: ['—', 'Optional add-on', 'Planning conversation included', 'Custom annual plan'] },
 ];
+
+export const sponsorInterest: Option[] = [
+  ...sponsorTiers.map((t) => ({
+    value: t.id,
+    label: `${t.name} sponsor – $${t.price.toLocaleString('en-US')}`,
+  })),
+  { value: 'venue', label: 'Venue partnership' },
+  { value: 'in-kind', label: 'In-kind partnership' },
+  { value: 'custom', label: 'Something custom, or not sure yet' },
+];
+
+export const sponsorScope: Option[] = [
+  { value: 'event', label: 'One experience' },
+  { value: 'annual', label: 'The whole year' },
+  { value: 'unsure', label: 'Not sure yet' },
+];
+
+export const sponsorBudget: Option[] = [
+  { value: 'under-250', label: 'Under $250' },
+  { value: '250-500', label: '$250 – $500' },
+  { value: '500-1000', label: '$500 – $1,000' },
+  { value: '1000-2500', label: '$1,000 – $2,500' },
+  { value: '2500-plus', label: '$2,500 or more' },
+  { value: 'unsure', label: 'Not sure yet' },
+];
+
+export const industries: Option[] = [
+  { value: 'venue-hospitality', label: 'Venue or hospitality' },
+  { value: 'food-drink', label: 'Food and drink' },
+  { value: 'automotive', label: 'Automotive' },
+  { value: 'health-wellness', label: 'Health and wellness' },
+  { value: 'retail-brand', label: 'Retail or consumer brand' },
+  { value: 'real-estate', label: 'Real estate' },
+  { value: 'financial', label: 'Financial services' },
+  { value: 'professional', label: 'Professional services' },
+  { value: 'other', label: 'Something else' },
+];
+
+export const contactMethods: Option[] = [
+  { value: 'email', label: 'Email' },
+  { value: 'phone', label: 'Phone call' },
+  { value: 'text', label: 'Text message' },
+];
+
+// Consent wording is versioned: the database stores the version with every
+// consent so we can always show what someone agreed to.
+export const consentText = {
+  version: '2026-12-08',
+  email: 'Email me invitations and club news. I can unsubscribe any time.',
+  privacy: 'I’ve read the privacy policy and agree to be contacted about this request.',
+  standards: 'I’ve read the community standards and will follow them.',
+};

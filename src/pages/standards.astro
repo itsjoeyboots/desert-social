@@ -1,0 +1,38 @@
+---
+import Prose from '../components/Prose.astro';
+import { site } from '../data/site';
+---
+
+<Prose
+  title="Community standards"
+  label="Community standards"
+  heading="Come to enjoy it, and help others do the same."
+  description="How we expect members and guests to treat each other at Desert Social Club experiences."
+>
+  <p>
+    Come to enjoy the experience and meet good people. Sales pitches, aggressive recruiting, harassment, and treating
+    the guest list as a lead list are not part of Desert Social Club. Be respectful, be curious, and help others feel
+    welcome.
+  </p>
+
+  <h2>In practice</h2>
+  <ul>
+    <li><strong>Make room.</strong> Introduce yourself to someone new and bring them into the conversation.</li>
+    <li><strong>No selling.</strong> No pitching, recruiting or collecting contacts. If someone asks about your work, answer.</li>
+    <li><strong>Respect.</strong> No harassment of any kind. “No” is a full answer.</li>
+    <li><strong>Photos.</strong> Ask before you photograph someone or post them. Tell a host if you’d rather not be photographed by our photographer.</li>
+    <li><strong>Privacy.</strong> What people share at an experience stays with you.</li>
+    <li><strong>The venue’s rules.</strong> Follow them, including any safety, age and alcohol rules shown on the experience page.</li>
+    <li><strong>Show up.</strong> Reserve only what you plan to attend, and tell us if you can’t make it.</li>
+  </ul>
+
+  <h2>If something’s wrong</h2>
+  <p>
+    Tell a host on the night, or email <a href={`mailto:${site.email}`}>{site.email}</a> afterwards. We’ll treat it
+    seriously and discreetly.
+  </p>
+  <p>
+    If someone doesn’t follow these standards, we may ask them to leave, decline future reservations, or end a
+    membership.
+  </p>
+</Prose>
