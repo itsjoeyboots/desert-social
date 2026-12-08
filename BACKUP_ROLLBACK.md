@@ -1,0 +1,87 @@
+# Backup and rollback
+
+Recovery point taken **8 December 2026**, before the Desert Social Club rebuild (spec step 1).
+Everything below lets us return to exactly this state.
+
+## What was saved
+
+| Piece | Where the backup lives | Status |
+| --- | --- | --- |
+| Live website code (what desertsocialaz.com runs) | Git branch `backup-2026-12-08-live` = commit `0207418` | Saved on GitHub |
+| Unpublished v2 work (Stripe live links, event, sponsors) | Git branch `backup-2026-12-08-v2` = commit `8d5c1bc` | Saved on GitHub |
+| What visitors actually saw (7 pages, HTML/CSS/images) | `backups/2026-12-08/live-site-mirror.tar.gz` | Saved in this repo |
+| Database structure (tables, functions, triggers, security) | `supabase/setup.sql` and `supabase/alerts.sql`; a dump of the live database will go in `backups/2026-12-08/schema.sql` | Files saved; live dump waits on the Supabase token |
+| Database rows (every form submission) | A private JSON file for the owner, made with `backups/2026-12-08/export-all-rows.sql` | Waits on the Supabase token, or on the owner running the query |
+| Stripe catalog (products, prices, payment links, portal) | Defined in `stripe/setup.mjs`, links in `src/data/payments.ts`; a full export will go in `backups/2026-12-08/stripe-catalog.json` | Definitions saved; export waits on a new Stripe key |
+
+The recovery points are branches, not tags, because this work environment isn't allowed to push tags.
+**Never delete the two `backup-2026-12-08-*` branches.**
+
+The database rows are personal data (names, emails, phone numbers). They are never committed to this public repository. Keep the downloaded file somewhere private, such as your Google Drive.
+
+## Baseline (spec step 1: build and test commands)
+
+Recorded on the recovery point, Node 22, all passing:
+
+| Command | Result on 8 Dec 2026 |
+| --- | --- |
+| `npm ci` | installs the 6 dependencies |
+| `npm run check` | 0 errors, 0 warnings |
+| `npm run build` | 9 pages (live variant: unpublished event hidden) |
+| `PUBLIC_SHOW_ALL=1 npm run build` | 10 pages (preview variant: event page shown) |
+| Automated tests | none exist yet; added in phase 8 |
+| Stripe Payment Links (GA, VIP, membership, member portal) | all 4 answer 200 |
+
+## How to roll back
+
+### The website (about 5 minutes)
+
+The site is rebuilt from `main` on every push, so rolling back means publishing the old commit again.
+
+**Easiest, no code involved:**
+1. Open the deploy run for commit `0207418`:
+   https://github.com/itsjoeyboots/desert-social/actions/runs/44123552985
+2. Click **Re-run all jobs**. The old site is live again in 2–3 minutes.
+
+That restores the site, but `main` still holds the newer code, and the next push to `main` publishes the newer code again. To make the rollback permanent, also point `main` back at the backup:
+
+```bash
+git fetch origin
+git push --force-with-lease origin origin/backup-2026-12-08-live:main
+```
+
+This rewrites `main`, so it is the owner's call. The newer work isn't lost: it stays on its own branch.
+
+### The database
+
+The rebuild only **adds** tables and columns. It never drops or rewrites the four existing tables (`membership_applications`, `partner_inquiries`, `contact_messages`, `event_rsvps`) or `submit_form`. So the old site keeps working against the new database, and a site rollback needs no database change.
+
+Every migration in `supabase/migrations/` comes with a matching rollback file that removes only what it added. To undo one, run its rollback in **Supabase → SQL Editor**:
+https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
+
+If rows were ever lost, re-insert them from the private JSON backup. Each table's rows are listed under its name, with their original `id` and `created_at`.
+
+Supabase's own automatic backups depend on the plan. Check what your plan keeps at **Database → Backups**:
+https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/database/backups/scheduled
+
+### Payments (Stripe)
+
+Nothing in the rebuild deletes or changes the existing products, prices or Payment Links (spec 4.2). The current links in `src/data/payments.ts` stay as they are.
+
+If a link were ever changed by mistake, run `node stripe/setup.mjs`. It recreates anything missing and writes the links back into `src/data/payments.ts`. Stripe also keeps its own permanent record of every payment, customer and invoice. That record is the source for reconciling payments, not a replacement for our database backup.
+
+## Before every future migration or deploy
+
+1. Run `backups/2026-12-08/export-all-rows.sql`, or the newer copy, and keep the result privately.
+2. Run the migration on the staging project first, and compare row counts before and after.
+3. Make sure the migration's rollback file exists and has been tried on staging.
+4. Then run it on production.
+
+## Recovery time and who does what
+
+| What | Time to restore | Who |
+| --- | --- | --- |
+| Website | about 5 minutes (one re-run) | Owner or Claude |
+| One migration | about 5 minutes (run its rollback file) | Claude, with owner approval |
+| Lost rows | about 30 minutes (re-insert from the JSON backup) | Claude, with the owner's backup file |
+| Stripe catalog | about 2 minutes (`node stripe/setup.mjs`) | Claude, with a Stripe key |
