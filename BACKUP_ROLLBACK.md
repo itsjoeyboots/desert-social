@@ -10,9 +10,11 @@ Everything below lets us return to exactly this state.
 | Live website code (what desertsocialaz.com runs) | Git branch `backup-2026-12-08-live` = commit `0207418` | Saved on GitHub |
 | Unpublished v2 work (Stripe live links, event, sponsors) | Git branch `backup-2026-12-08-v2` = commit `8d5c1bc` | Saved on GitHub |
 | What visitors actually saw (7 pages, HTML/CSS/images) | `backups/2026-12-08/live-site-mirror.tar.gz` | Saved in this repo |
-| Database structure (tables, functions, triggers, security) | `supabase/setup.sql` and `supabase/alerts.sql`; a dump of the live database will go in `backups/2026-12-08/schema.sql` | Files saved; live dump waits on the Supabase token |
-| Database rows (every form submission) | A private JSON file for the owner, made with `backups/2026-12-08/export-all-rows.sql` | Waits on the Supabase token, or on the owner running the query |
-| Stripe catalog (products, prices, payment links, portal) | Defined in `stripe/setup.mjs`, links in `src/data/payments.ts`; a full export will go in `backups/2026-12-08/stripe-catalog.json` | Definitions saved; export waits on a new Stripe key |
+| Database structure (tables, functions, triggers, security) | `backups/2026-12-08/schema.sql`: a dump of the live database (structure only, no rows or secrets) | Saved in this repo |
+| Database rows (every form submission) | `desert-social-rows-2026-12-08.json`, a private file sent to the owner, made with `backups/2026-12-08/export-all-rows.sql` | Sent to the owner. At backup time: 2 contact messages, 0 membership applications, 0 partner inquiries |
+| Stripe catalog (products, prices, payment links, portal) | `backups/2026-12-08/stripe-catalog.json` (no customers, payments or secrets) | Saved in this repo. 7 products, 10 prices, 3 live Payment Links (0 purchases so far), 1 billing portal setup, no webhooks |
+
+**The live database is the `main` version.** It has 3 form tables (`membership_applications`, `partner_inquiries`, `contact_messages`) plus `form_rate_limits`. The `event_rsvps` table and the sponsor `package` column from the unpublished v2 branch were never applied to it, and the migrations don't need them.
 
 The recovery points are branches, not tags, because this work environment isn't allowed to push tags.
 **Never delete the two `backup-2026-12-08-*` branches.**

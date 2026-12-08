@@ -6,17 +6,18 @@
 -- then download the result (Export → CSV, or copy the cell).
 -- Keep the file private (it holds names, emails and phone numbers).
 -- Never commit it to this repository.
+--
+-- The live database has three form tables (event_rsvps exists only on the
+-- unpublished v2 branch's schema, so it isn't listed here).
 
 select jsonb_pretty(jsonb_build_object(
   'exported_at', now(),
   'counts', jsonb_build_object(
     'membership_applications', (select count(*) from public.membership_applications),
     'partner_inquiries',       (select count(*) from public.partner_inquiries),
-    'contact_messages',        (select count(*) from public.contact_messages),
-    'event_rsvps',             (select count(*) from public.event_rsvps)
+    'contact_messages',        (select count(*) from public.contact_messages)
   ),
   'membership_applications', (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.membership_applications t),
   'partner_inquiries',       (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.partner_inquiries t),
-  'contact_messages',        (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.contact_messages t),
-  'event_rsvps',             (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.event_rsvps t)
+  'contact_messages',        (select coalesce(jsonb_agg(t order by t.created_at), '[]') from public.contact_messages t)
 )) as backup;
