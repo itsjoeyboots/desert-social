@@ -1,0 +1,99 @@
+# Data model
+
+One Postgres database (Supabase project `morrbqpugsjgqrvqijqv`). Source of truth: `supabase/migrations/`, applied in filename order. Each migration has an undo file in `supabase/rollbacks/`. Run `tests/db/run.sh` to test the whole set on a local database.
+
+## Rules (spec 11.1)
+
+- **One contact per email.** Emails are stored trimmed and lower case. A second form from the same address updates the same contact. Blanks never erase what we already have.
+- **No login needed** to be a contact. Staff sign in through Supabase Auth with a second factor.
+- **Keys, money and time:** UUID keys, money in integer cents, timestamps in UTC. Events are shown in `America/Phoenix`.
+- **Consent is a record, not a flag.** Every consent is a row in `consents`, with the wording version (`consentText.version` in `src/data/forms.ts`) and where it was given. `contacts.email_opt_in` is a summary of those rows. An unticked box never withdraws consent; only unsubscribing does.
+- **Nothing is public.** Row-level security is on for every table, with no public policies. The website's public key can call exactly two functions, `submit_form` (live site) and `submit_form_v2` (new site), and nothing else.
+- **No card data.** Only Stripe ids.
+
+## Tables
+
+### People
+| Table | What it holds | Key fields |
+|---|---|---|
+| `contacts` | Everyone who has filled in a form | `email` (unique), name, phone, city, occupation, company, Instagram, `status` (active / archived), `source` (first form), `email_opt_in`, `first_seen_at`, `last_activity_at` |
+| `interests` | The interest list (rooftop-socials, food-drink, cars-drives, outdoors, golf, private-dinners, entrepreneurship) | `slug`, `name`, `active` |
+| `contact_interests` | Which interests each contact picked | contact, interest |
+| `tags` | Segments: waitlist, applicant, member, past-attendee, vip-attendee, sponsor-lead, sponsor | `slug`, `system` |
+| `contact_tags` | Tags on contacts, with who added them | contact, tag, `assigned_by` (null = the site) |
+| `consents` | Each consent given | `kind` (email_marketing, sms_marketing, privacy, community_standards), `text_version`, `source`, `page` |
+
+### What people asked for
+| Table | Created by | Statuses |
+|---|---|---|
+| `applications` | Membership form | submitted → reviewing → more_info → approved / declined (or withdrawn). `answers` holds the form, `internal_notes` and `decision_reason` are staff-only. |
+| `sponsor_leads` | Partners form | new → contacted → meeting → proposal → won / lost. `closed` = an older inquiry closed before outcomes were recorded. |
+| `inquiries` | Contact page | new → replied → closed |
+| `registrations` | Request access (`kind` request) or a ticket purchase (`kind` ticket, phase 5) | Request: requested → invited / declined / cancelled, or converted (bought a ticket). Ticket: pending → paid → refunded / cancelled. `checked_in_at` on the night. One request per person per event. |
+
+### Experiences and money
+| Table | What it holds |
+|---|---|
+| `events` | One row per experience: slug, title, format, `starts_at`/`ends_at` (null until set), timezone, venue and `venue_visibility`, `access_type`, capacity, status, venue-approved age, accessibility and safety text |
+| `ticket_types` | GA ($39, 60 places) and VIP ($79, 15 places) for Sunset Social, with `price_cents`, capacity and the Stripe Payment Link |
+| `payments` | One row per verified Stripe event (phase 5). `provider_event_id` is unique, so a replayed webhook is ignored. |
+| `memberships` | Founding memberships from Stripe subscriptions (phase 5): status, period end, Stripe customer and subscription ids |
+
+### Records and email
+| Table | What it holds |
+|---|---|
+| `form_submissions` | Every new-site submission as received: form, source, page, campaign tags, payload, consent version and the record it created. `idempotency_key` is unique, so a browser retry is stored once. |
+| `suppressions` | Addresses we must not email: unsubscribed, bounced, complained or manual. A fresh opt-in lifts an unsubscribe, never a bounce or complaint. |
+| `communications` | Every email we send a contact: template, provider id, delivery status |
+| `audit_logs` | Who did what in the admin. Append-only: rows can't be edited, and deletion only happens through the retention purge. |
+| `staff_roles` | owner, admin, crm_manager, event_staff (spec 13.1). A role only counts when the person signed in with a second factor (`app_private.staff_role()`). |
+| `analytics_events` | The spec 18.2 event names with the page and source. Nothing personal. |
+
+### The original tables (unchanged)
+`membership_applications`, `partner_inquiries`, `contact_messages`, `event_rsvps`, `form_rate_limits`, and `submit_form()`. The live site still writes to these. Migration 003 copies every row into the tables above, and triggers keep copying new and changed rows until the new site goes live. A copy problem never blocks a live submission.
+
+How the copy maps old fields:
+
+| Original | Copied to | Notes |
+|---|---|---|
+| any table | `contacts` | Merged by email. Name from the latest form; other details fill gaps only. No email consent is assumed. |
+| `membership_applications` | `applications` + tag applicant | accepted → approved, new → submitted. Old interest labels are mapped to slugs ("Collaborations" has no match and stays in `answers`). |
+| `partner_inquiries` | `sponsor_leads` + tag sponsor-lead | The package becomes `tier_interest`; a venue without a package becomes `venue`. replied → contacted. |
+| `contact_messages` | `inquiries` | Topic labels become slugs. |
+| `event_rsvps` | `registrations` (request) + tag waitlist | The latest RSVP per person wins. bought → converted, not_coming → cancelled. Once the person asks again on the new site, the copy stops updating it. |
+
+## The form function: `submit_form_v2`
+
+Request: `{form_name, payload, nickname, elapsed_ms, page, source, utm, consent_version, idempotency_key}`. `form_name` is waitlist, membership, sponsor, contact or rsvp.
+
+In order, it:
+1. Refuses unknown forms or payloads that aren't objects (`bad_request`).
+2. Answers bots with `ok` and stores nothing. A bot is caught by the hidden field or by sending in under 3 seconds.
+3. Treats a known idempotency key as a retry: it answers `ok` and stores nothing new.
+4. Rate-limits each visitor to 5 submissions per 10 minutes (`rate_limited`), shared with `submit_form`. The visitor is identified by a one-way hash of their address, never the address itself.
+5. Checks every field against the same rules and option lists as the browser. It answers `{ok:false, error:'invalid', fields:{name: message}}`. `tests/db/options.mjs` fails if the lists drift from `src/data/forms.ts`.
+6. In one transaction: upserts the contact, adds interests, records consents, creates the record and tags it, and logs the submission.
+
+| Form | Creates | Tags | Consents recorded |
+|---|---|---|---|
+| waitlist | (contact only) | waitlist | email_marketing (required) |
+| membership | `applications` | applicant | privacy, community_standards, email_marketing if ticked |
+| sponsor | `sponsor_leads` | sponsor-lead | privacy |
+| contact | `inquiries` | (none) | privacy |
+| rsvp | `registrations` (request) | waitlist | privacy, email_marketing if ticked |
+
+Each stored submission also emails info@desertsocialaz.com through Resend (migration 005), as the live site does today. If email fails, the submission is still saved.
+
+## Private functions (`app_private`, never reachable with the public key)
+
+| Function | Use |
+|---|---|
+| `export_all()` | A full private backup: `select jsonb_pretty(app_private.export_all());` |
+| `sync_legacy()` | Re-run the copy from the original tables by hand |
+| `staff_role()` | The caller's staff role, only with a second factor. The admin (phase 6) checks it inside the database for every read and write. |
+| `tag_contact()`, `clean()`, `normalize_email()`, `check_*()` | Helpers |
+
+## Indexes (spec 11.3)
+
+- Unique: email, interest and tag slugs, event slug, idempotency key, Stripe event id, Stripe subscription id, legacy ids.
+- Lookups: event start, registrations by event and by contact, application status, sponsor lead stage, membership status, both sides of the tag and interest joins, consents by contact, audit log by entity and by time.

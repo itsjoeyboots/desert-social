@@ -56,8 +56,18 @@ This rewrites `main`, so it is the owner's call. The newer work isn't lost: it s
 
 The rebuild only **adds** tables and columns. It never drops or rewrites the four existing tables (`membership_applications`, `partner_inquiries`, `contact_messages`, `event_rsvps`) or `submit_form`. So the old site keeps working against the new database, and a site rollback needs no database change.
 
-Every migration in `supabase/migrations/` comes with a matching rollback file that removes only what it added. To undo one, run its rollback in **Supabase → SQL Editor**:
+Every migration in `supabase/migrations/` comes with a matching rollback file in `supabase/rollbacks/` that removes only what it added. To undo, run the rollbacks **newest first** in **Supabase → SQL Editor**:
 https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
+
+| Rollback | What it removes | Data lost |
+|---|---|---|
+| `…120400_alerts_v2.down.sql` | Alert emails for new-site forms | None |
+| `…120300_submit_form_v2.down.sql` | The new forms' database function (the new site's forms then show "email us") | None |
+| `…120200_legacy_sync.down.sql` | Copying the original form tables into the CRM | None |
+| `…120100_programme.down.sql` | Applications, memberships, events, tickets, registrations, payments, sponsor leads, inquiries | **Yes**: anything collected by the new site. Back up first (below). |
+| `…120000_crm_core.down.sql` | Contacts, tags, consent, submissions, email logs, staff roles, audit and analytics | **Yes**: back up first. |
+
+The first three are safe at any time. The original four tables and `submit_form` are never touched, by the migrations or by the rollbacks. `tests/db/run.sh` applies, checks, rolls back and re-applies everything on a local database to prove it.
 
 If rows were ever lost, re-insert them from the private JSON backup. Each table's rows are listed under its name, with their original `id` and `created_at`.
 
@@ -72,7 +82,7 @@ If a link were ever changed by mistake, run `node stripe/setup.mjs`. It recreate
 
 ## Before every future migration or deploy
 
-1. Run `backups/2026-12-08/export-all-rows.sql`, or the newer copy, and keep the result privately.
+1. Back up every row and keep the result privately. Before the CRM migrations, run `backups/2026-12-08/export-all-rows.sql`. After them, run `select jsonb_pretty(app_private.export_all());`, which covers every table, new ones included.
 2. Run the migration on the staging project first, and compare row counts before and after.
 3. Make sure the migration's rollback file exists and has been tried on staging.
 4. Then run it on production.
