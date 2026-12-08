@@ -213,3 +213,112 @@ begin
   perform test.eq(app_private.staff_role(), null::text, 'non-staff get no role');
 end;
 $$;
+
+-- ── Stripe webhook (migration 006) ──────────────────────────────────────
+create or replace function test.ev(id text, type text, created bigint, obj jsonb) returns jsonb language sql as $$
+  select jsonb_build_object('id', id, 'type', type, 'created', created, 'livemode', true, 'data', jsonb_build_object('object', obj))
+$$;
+
+do $$
+declare
+  r jsonb;
+  eve uuid;
+  ga constant text := 'plink_1UjAwTR4idcbE6dgeSgQUMxP';
+  vip constant text := 'plink_1UjAwVR4idcbE6dg617dH6Rh';
+  mem constant text := 'plink_1UjAwWR4idcbE6dgWzqiAHdq';
+  before bigint;
+begin
+  raise notice '── Stripe: tickets';
+  select id into eve from public.contacts where email = 'eve@example.com';
+  before := test.n('select 1 from public.contacts');
+  r := public.stripe_record_event(test.ev('evt_ga1', 'checkout.session.completed', 1765000000,
+    jsonb_build_object('id', 'cs_ga1', 'payment_link', ga, 'payment_status', 'paid', 'amount_total', 3900, 'currency', 'usd',
+      'customer', 'cus_eve', 'payment_intent', 'pi_ga1',
+      'customer_details', jsonb_build_object('email', ' Eve@Example.com ', 'name', 'E. Card-Holder', 'phone', '+14805550199'))));
+  perform test.eq(r->>'outcome', 'processed', 'GA purchase recorded');
+  perform test.eq(test.n('select 1 from public.contacts'), before, 'buyer matched to the existing contact');
+  perform test.eq((select first_name from public.contacts where id = eve), 'Eve', 'card-holder name does not overwrite');
+  perform test.eq((select status || '|' || amount_cents || '|' || kind from public.payments where checkout_id = 'cs_ga1'), 'paid|3900|ticket', 'payment stored');
+  perform test.eq((select tt.code || '|' || g.status from public.registrations g join public.ticket_types tt on tt.id = g.ticket_type_id where g.contact_id = eve and g.kind = 'ticket'), 'ga|paid', 'GA place recorded');
+  perform test.eq((select status from public.registrations where contact_id = eve and kind = 'request'), 'converted', 'their request is marked converted');
+
+  r := public.stripe_record_event(test.ev('evt_ga1', 'checkout.session.completed', 1765000000,
+    jsonb_build_object('id', 'cs_ga1', 'payment_link', ga, 'payment_status', 'paid', 'amount_total', 3900,
+      'customer_details', jsonb_build_object('email', 'eve@example.com'))));
+  perform test.eq(r->>'duplicate', 'true', 'a replayed event is a duplicate');
+  r := public.stripe_record_event(test.ev('evt_ga1b', 'checkout.session.async_payment_succeeded', 1765000005,
+    jsonb_build_object('id', 'cs_ga1', 'payment_link', ga, 'payment_status', 'paid', 'amount_total', 3900,
+      'customer_details', jsonb_build_object('email', 'eve@example.com'))));
+  perform test.eq(test.n($q$select 1 from public.registrations where kind = 'ticket'$q$), 1::bigint, 'the same checkout twice gives one place');
+
+  before := test.n('select 1 from public.contacts');
+  r := public.stripe_record_event(test.ev('evt_vip1', 'checkout.session.completed', 1765000100,
+    jsonb_build_object('id', 'cs_vip1', 'payment_link', vip, 'payment_status', 'paid', 'amount_total', 7900, 'currency', 'usd',
+      'payment_intent', 'pi_vip1', 'customer_details', jsonb_build_object('email', 'pia@example.com', 'name', 'Pia Lane'))));
+  perform test.eq(test.n('select 1 from public.contacts'), before + 1, 'a new buyer becomes a contact');
+  perform test.eq((select first_name || '|' || last_name || '|' || source || '|' || email_opt_in from public.contacts where email = 'pia@example.com'), 'Pia|Lane|stripe_checkout|false', 'not opted in to email by buying');
+  perform test.eq((select vip_interest from public.registrations g join public.contacts c on c.id = g.contact_id where c.email = 'pia@example.com'), true, 'VIP place recorded');
+
+  r := public.stripe_record_event(test.ev('evt_other', 'checkout.session.completed', 1765000200,
+    jsonb_build_object('id', 'cs_other', 'payment_link', 'plink_unknown', 'payment_status', 'paid', 'customer_details', jsonb_build_object('email', 'x@example.com'))));
+  perform test.eq(r->>'outcome', 'ignored', 'someone else''s link is ignored');
+  r := public.stripe_record_event(test.ev('evt_unpaid', 'checkout.session.completed', 1765000300,
+    jsonb_build_object('id', 'cs_unpaid', 'payment_link', ga, 'payment_status', 'unpaid', 'customer_details', jsonb_build_object('email', 'qa@example.com'))));
+  perform test.eq(r->>'outcome', 'deferred', 'an unpaid checkout waits');
+  perform test.eq(test.n($q$select 1 from public.payments where checkout_id = 'cs_unpaid'$q$), 0::bigint, 'and records no payment');
+  r := public.stripe_record_event(test.ev('evt_noemail', 'checkout.session.completed', 1765000310,
+    jsonb_build_object('id', 'cs_noemail', 'payment_link', ga, 'payment_status', 'paid', 'customer_details', '{}'::jsonb)));
+  perform test.eq(r->>'outcome', 'needs_review', 'a paid checkout without email is flagged for a person');
+
+  raise notice '── Stripe: refunds';
+  perform public.stripe_record_event(test.ev('evt_rf1', 'charge.refunded', 1765001000,
+    jsonb_build_object('id', 'ch_1', 'payment_intent', 'pi_ga1', 'amount', 3900, 'amount_refunded', 3900)));
+  perform test.eq((select p.status || '|' || g.status from public.payments p join public.registrations g on g.payment_id = p.id where p.checkout_id = 'cs_ga1'), 'refunded|refunded', 'full refund');
+  perform public.stripe_record_event(test.ev('evt_rf2', 'charge.refunded', 1765001100,
+    jsonb_build_object('id', 'ch_2', 'payment_intent', 'pi_vip1', 'amount', 7900, 'amount_refunded', 2000)));
+  perform test.eq((select p.status || '|' || g.status from public.payments p join public.registrations g on g.payment_id = p.id where p.checkout_id = 'cs_vip1'), 'partially_refunded|paid', 'partial refund keeps the place');
+
+  raise notice '── Stripe: membership';
+  r := public.stripe_record_event(test.ev('evt_sub_created', 'customer.subscription.created', 1765002000,
+    jsonb_build_object('id', 'sub_1', 'status', 'active', 'start_date', 1765002000,
+      'items', jsonb_build_object('data', jsonb_build_array(jsonb_build_object('current_period_end', 1796538000))))));
+  perform test.eq(r->>'outcome', 'deferred', 'subscription before its checkout waits');
+  r := public.stripe_record_event(test.ev('evt_mem1', 'checkout.session.completed', 1765002001,
+    jsonb_build_object('id', 'cs_mem1', 'payment_link', mem, 'payment_status', 'paid', 'amount_total', 19900, 'currency', 'usd',
+      'customer', 'cus_rae', 'subscription', 'sub_1', 'customer_details', jsonb_build_object('email', 'rae@example.com', 'name', 'Rae Holt'))));
+  perform test.eq(r->>'outcome', 'processed', 'membership checkout recorded');
+  perform test.eq((select status || '|' || plan || '|' || (current_period_end = to_timestamp(1796538000)) from public.memberships where provider_subscription_id = 'sub_1'), 'active|founding|true', 'the waiting subscription event is applied');
+  perform test.eq((select outcome from public.stripe_events where id = 'evt_sub_created'), 'processed', 'and marked processed');
+  perform test.eq(test.n($q$select 1 from public.contact_tags ct join public.tags t on t.id = ct.tag_id join public.contacts c on c.id = ct.contact_id where t.slug = 'member' and c.email = 'rae@example.com'$q$), 1::bigint, 'member tag');
+  perform public.stripe_record_event(test.ev('evt_sub_u3', 'customer.subscription.updated', 1765003000, jsonb_build_object('id', 'sub_1', 'status', 'past_due')));
+  perform public.stripe_record_event(test.ev('evt_sub_u2', 'customer.subscription.updated', 1765002500, jsonb_build_object('id', 'sub_1', 'status', 'active')));
+  perform test.eq((select status from public.memberships where provider_subscription_id = 'sub_1'), 'past_due', 'an older event arriving late is skipped');
+  perform public.stripe_record_event(test.ev('evt_inv_create', 'invoice.paid', 1765002002,
+    jsonb_build_object('id', 'in_1', 'billing_reason', 'subscription_create', 'amount_paid', 19900, 'parent', jsonb_build_object('subscription_details', jsonb_build_object('subscription', 'sub_1')))));
+  perform test.eq(test.n($q$select 1 from public.payments where kind = 'membership'$q$), 1::bigint, 'first invoice is not a second payment');
+  perform public.stripe_record_event(test.ev('evt_inv_renew', 'invoice.paid', 1796538100,
+    jsonb_build_object('id', 'in_2', 'billing_reason', 'subscription_cycle', 'amount_paid', 19900, 'currency', 'usd', 'customer', 'cus_rae',
+      'subscription', 'sub_1', 'lines', jsonb_build_object('data', jsonb_build_array(jsonb_build_object('period', jsonb_build_object('end', 1828074100)))))));
+  perform test.eq(test.n($q$select 1 from public.payments where kind = 'membership'$q$), 2::bigint, 'a renewal is a payment');
+  perform test.eq((select current_period_end from public.memberships where provider_subscription_id = 'sub_1'), to_timestamp(1828074100), 'renewal extends the period');
+  perform public.stripe_record_event(test.ev('evt_sub_del', 'customer.subscription.deleted', 1828074200, jsonb_build_object('id', 'sub_1', 'status', 'canceled')));
+  perform test.eq((select status from public.memberships where provider_subscription_id = 'sub_1'), 'cancelled', 'cancellation');
+
+  raise notice '── Stripe: other events and failures';
+  perform test.eq(public.stripe_record_event(test.ev('evt_prod', 'product.updated', 1765004000, '{"id":"prod_1"}')) ->> 'outcome', 'ignored', 'other event types are logged and ignored');
+  begin
+    perform public.stripe_record_event('{"hello":"world"}');
+    raise exception 'FAIL a non-event was accepted';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok  a non-event is refused';
+  end;
+  perform public.stripe_report_failure('evt_retry', 'checkout.session.completed', 'database was busy');
+  perform test.eq((select outcome from public.stripe_events where id = 'evt_retry'), 'error', 'a failure is logged once');
+  perform public.stripe_record_event(test.ev('evt_retry', 'product.updated', 1765005000, '{"id":"prod_2"}'));
+  perform test.eq((select outcome from public.stripe_events where id = 'evt_retry'), 'ignored', 'and Stripe''s retry is processed normally');
+  perform test.eq(has_function_privilege('anon', 'public.stripe_record_event(jsonb)', 'execute'), false, 'the public key cannot record payments');
+  perform test.eq(has_function_privilege('service_role', 'public.stripe_record_event(jsonb)', 'execute'), true, 'the webhook''s service key can');
+  perform test.eq(test.as_anon('select * from public.stripe_events') like 'permission denied%', true, 'the public key cannot read Stripe events');
+end;
+$$;

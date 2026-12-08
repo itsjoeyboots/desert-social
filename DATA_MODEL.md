@@ -13,6 +13,8 @@ Migrations 001–005 were applied to the live project on **8 December 2026**, af
   - `submit_form` is byte-for-byte unchanged.
   - The public key can call only `submit_form` and `submit_form_v2`. Every table refuses it.
 
+Migration 006 (the Stripe webhook) followed on the same day, the same way: dry run, then the real run.
+
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 
 ## Rules (spec 11.1)
@@ -50,7 +52,9 @@ The live database never had `event_rsvps` or the sponsor `package` column (those
 | `events` | One row per experience: slug, title, format, `starts_at`/`ends_at` (null until set), timezone, venue and `venue_visibility`, `access_type`, capacity, status, venue-approved age, accessibility and safety text |
 | `ticket_types` | GA ($39, 60 places) and VIP ($79, 15 places) for Sunset Social, with `price_cents`, capacity and the Stripe Payment Link |
 | `payments` | One row per verified Stripe event (phase 5). `provider_event_id` is unique, so a replayed webhook is ignored. |
-| `memberships` | Founding memberships from Stripe subscriptions (phase 5): status, period end, Stripe customer and subscription ids |
+| `memberships` | Founding memberships from Stripe subscriptions (phase 5): status, period end, Stripe customer and subscription ids, and `last_event_at` so an older Stripe event never overwrites a newer one |
+| `payment_links` | The 3 live Stripe Payment Links and what each one sells: GA ticket, VIP ticket or the founding membership |
+| `stripe_events` | Every verified Stripe event, stored once by its id, with the outcome: processed, ignored, deferred (arrived before the purchase it belongs to; replayed automatically later), needs_review (emails the admin) or error |
 
 ### Records and email
 | Table | What it holds |
@@ -97,6 +101,27 @@ In order, it:
 
 Each stored submission also emails info@desertsocialaz.com through Resend (migration 005), as the live site does today. If email fails, the submission is still saved.
 
+## Payments: the Stripe webhook
+
+Stripe tells the database about payments through one webhook endpoint (`we_1UkUScR4idcbE6dgM3PILYuR`, live mode), which calls the Edge Function `supabase/functions/stripe-webhook`.
+
+1. **The function checks the signature** on the raw request with the endpoint's signing secret, which is stored only in the function's secrets. If the signature is missing, wrong or older than 5 minutes, it answers 400 and stores nothing.
+2. **It passes the event to `public.stripe_record_event(event)`**, which only the service key can run. The function does the work in one transaction:
+
+| Stripe event | What happens |
+|---|---|
+| `checkout.session.completed` (paid), `…async_payment_succeeded` | The Payment Link says what was bought. The buyer becomes a contact (by email; fills gaps only, **no marketing consent**) and gets a `payments` row. **Ticket:** a paid `registrations` row (VIP flagged), and any earlier request for that event is marked converted. **Membership:** an active `memberships` row and the `member` tag. |
+| `customer.subscription.created / updated / deleted` | Membership status and period end. Older events never overwrite newer ones. |
+| `invoice.paid` | A renewal adds a payment and extends the membership. The first invoice is already covered by the checkout. |
+| `charge.refunded` | The payment is refunded or partially refunded. A full refund also refunds the ticket. |
+| `…async_payment_failed`, `invoice.payment_failed`, a purchase with no email | Logged as needs_review, and the admin is emailed. |
+| Anything else | Logged as ignored. |
+
+3. **Replays are harmless.** The event id is stored once, and each payment is unique by checkout. A replayed or duplicated event changes nothing.
+4. **If processing fails**, the function answers 500 so Stripe retries (for up to 3 days), logs the error and emails the admin once.
+
+Run `npm run test:unit` for the signature checks and `npm run test:db` for the database side (GA, VIP, replay, refunds, membership lifecycle, out-of-order events).
+
 ## Private functions (`app_private`, never reachable with the public key)
 
 | Function | Use |
@@ -104,6 +129,7 @@ Each stored submission also emails info@desertsocialaz.com through Resend (migra
 | `export_all()` | A full private backup: `select jsonb_pretty(app_private.export_all());` |
 | `sync_legacy()` | Re-run the copy from the original tables by hand |
 | `staff_role()` | The caller's staff role, only with a second factor. The admin (phase 6) checks it inside the database for every read and write. |
+| `apply_subscription()`, `alert_admin()`, `unix_ts()` | Webhook helpers |
 | `tag_contact()`, `clean()`, `normalize_email()`, `check_*()` | Helpers |
 
 ## Indexes (spec 11.3)

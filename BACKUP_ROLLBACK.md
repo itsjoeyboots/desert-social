@@ -63,6 +63,7 @@ https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
 
 | Rollback | What it removes | Data lost |
 |---|---|---|
+| `…130000_stripe_webhook.down.sql` | The Stripe webhook's database side: event log, link map, `stripe_record_event` | The event log only. Payments, tickets and memberships it created stay. Turn the webhook off in Stripe first (below). |
 | `…120400_alerts_v2.down.sql` | Alert emails for new-site forms | None |
 | `…120300_submit_form_v2.down.sql` | The new forms' database function (the new site's forms then show "email us") | None |
 | `…120200_legacy_sync.down.sql` | Copying the original form tables into the CRM | None |
@@ -79,6 +80,11 @@ https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/database/backups/sch
 ### Payments (Stripe)
 
 Nothing in the rebuild deletes or changes the existing products, prices or Payment Links (spec 4.2). The current links in `src/data/payments.ts` stay as they are.
+
+**The webhook** (added 8 December 2026) is the only thing the rebuild added in Stripe: one live endpoint, `we_1UkUScR4idcbE6dgM3PILYuR`, which sends payment events to the Edge Function `stripe-webhook`. To switch it off, open it in **Developers → Webhooks** and choose **Disable**:
+https://dashboard.stripe.com/webhooks/we_1UkUScR4idcbE6dgM3PILYuR
+
+While it is off, payments still go through, because Stripe Payment Links don't depend on it. The database just stops hearing about them. Once it is back on, Stripe re-sends anything from the last 3 days, and the database ignores repeats.
 
 If a link were ever changed by mistake, run `node stripe/setup.mjs`. It recreates anything missing and writes the links back into `src/data/payments.ts`. Stripe also keeps its own permanent record of every payment, customer and invoice. That record is the source for reconciling payments, not a replacement for our database backup.
 
