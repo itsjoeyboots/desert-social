@@ -1,6 +1,7 @@
-// The page a password-reset email links to. The link signs the person in for
-// this one purpose; if they already use an authenticator app, its code is
-// asked for first, then the new password is saved.
+// The page a password-reset email links to (?token_hash=…&type=recovery).
+// The token signs the person in for this one purpose; if they already use an
+// authenticator app, its code is asked for first, then the new password is
+// saved. The token leaves the address bar straight away.
 import { sb, adminPath } from '../client';
 import { $, say } from '../ui';
 
@@ -14,10 +15,22 @@ function askPassword(): void {
   (passwordForm.elements.namedItem('password') as HTMLInputElement).focus();
 }
 
+// true: the link worked · false: it was used, expired or damaged · null: no link
+async function useLink(): Promise<boolean | null> {
+  const q = new URLSearchParams(location.search);
+  const tokenHash = q.get('token_hash');
+  if (!tokenHash) return null;
+  history.replaceState(null, '', location.pathname);
+  if (q.get('type') !== 'recovery') return false;
+  const { error } = await auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+  return !error;
+}
+
 void (async () => {
+  const link = await useLink();
   const { data } = await auth.getSession();
   $('[data-reset-wait]').hidden = true;
-  if (!data.session) {
+  if (link === false || !data.session) {
     $('[data-reset-expired]').hidden = false;
     return;
   }

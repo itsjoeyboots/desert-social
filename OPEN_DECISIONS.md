@@ -30,6 +30,7 @@ callout on a policy page) and never guesses. Updated: 2026-12-08.
 - **Revoke the Supabase access token** used for this build. It was pasted in chat, so it shouldn't outlive the work. Open https://supabase.com/dashboard/account/tokens and choose **Revoke** next to it.
 - Re-check that only the expected people have team roles (admin → Team).
 - **Swap the Resend key for a sending-only one.** The key in the Supabase function secrets (`RESEND_API_KEY`) has full access because it was used to create the delivery webhook. Make a new key in Resend (API Keys → **Create API Key**, permission **Sending access**, domain desertsocialaz.com), paste it over `RESEND_API_KEY` in Supabase (Edge Functions → Secrets), then delete the old full-access key in Resend.
+- **Inbox check before launch.** Send a club news test to a Gmail and an Outlook address and confirm they land in the inbox, not spam. The first tests to Yahoo went to spam (a brand-new sending domain). SPF, DKIM and DMARC are set up.
 - **Older Resend key.** Team alerts (new form, payment problem) still use the key saved in Supabase Vault (`resend_api_key`). Keep that key in Resend until the alerts move to the new sender.
 
 ## Resolved

@@ -127,9 +127,15 @@ export function authEmailHandler({ secret, send, settings, supabaseUrl }) {
     const d = body?.email_data ?? {};
     const action = d.email_action_type;
     if (!to || !action) return fail(400, 'missing user email or email type');
-    const link = d.token_hash
-      ? `${String(supabaseUrl).replace(/\/$/, '')}/auth/v1/verify?token=${encodeURIComponent(d.token_hash)}&type=${encodeURIComponent(action)}&redirect_to=${encodeURIComponent(d.redirect_to || d.site_url || settings.site_url)}`
-      : undefined;
+    // A password reset links straight to the club's own reset page, which
+    // checks the token itself: every link in the email is on the club's
+    // domain (a link to another, random-looking address is a spam signal).
+    const site = String(settings.site_url).replace(/\/$/, '');
+    const link = !d.token_hash
+      ? undefined
+      : action === 'recovery'
+        ? `${site}/admin/reset/?token_hash=${encodeURIComponent(d.token_hash)}&type=recovery`
+        : `${String(supabaseUrl).replace(/\/$/, '')}/auth/v1/verify?token=${encodeURIComponent(d.token_hash)}&type=${encodeURIComponent(action)}&redirect_to=${encodeURIComponent(d.redirect_to || d.site_url || settings.site_url)}`;
     let m;
     try {
       m = renderAuth(action, { email: to, link, code: d.token }, settings);

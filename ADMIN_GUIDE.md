@@ -84,7 +84,7 @@ Each person's page under **People** lists every email in their timeline, with it
 
 **"That code didn't work."** Use the newest code in the app. Check the phone's clock is set automatically. If you switched between Wi-Fi and mobile data mid-sign-in, start again: the code request and the code must come from the same connection.
 
-**Forgot password.** Type your email on the sign-in page, then choose **Forgot your password?**. The reset email comes from info@desertsocialaz.com within a minute; the link works once, for an hour. At most 30 sign-in emails go out an hour for the whole team. If it doesn't arrive, check spam, then ask the owner.
+**Forgot password.** Type your email on the sign-in page, then choose **Forgot your password?**. The reset email comes from info@desertsocialaz.com within a minute; the link works once, for an hour. At most 30 sign-in emails go out an hour for the whole team. If it doesn't arrive, check spam, then ask the owner. The club's sending domain is new, so the first emails can land in spam: mark them **Not spam** and add info@desertsocialaz.com to your contacts.
 
 **Lost or replaced phone.** Ask the owner. With the owner's approval, Claude clears that person's authenticator in Supabase. They then set up a new one at their next sign-in.
 

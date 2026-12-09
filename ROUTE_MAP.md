@@ -28,7 +28,7 @@ Generated files: `/robots.txt`, `/site.webmanifest`, `/sitemap-index.xml`, `/sit
 | --- | --- | --- |
 | Supabase dashboard | Owner reads the tables | Kept for infrastructure only |
 | `/sign-in/` | `src/pages/sign-in.astro` | Members: Stripe portal. Team: link to team sign-in. noindex, not in the sitemap |
-| `/admin/sign-in/`, `/admin/reset/` | `src/pages/admin/` | Team sign-in (email, password, then a 6-digit authenticator code; QR setup the first time) and password reset |
+| `/admin/sign-in/`, `/admin/reset/` | `src/pages/admin/` | Team sign-in (email, password, then a 6-digit authenticator code; QR setup the first time) and password reset (the email links here with `?token_hash=…&type=recovery`; the page checks it and clears it from the address bar) |
 | `/admin/` and below | `src/pages/admin/` | The CRM: overview, people, applications, experiences (door list), partners, messages, audit log, team. noindex, strict CSP, not in the sitemap. Every request is checked by role and second factor inside the database (ADMIN_GUIDE.md) |
 
 No member or applicant accounts are planned yet (spec 13.1: "if accounts are implemented"). Members manage billing in the Stripe portal.

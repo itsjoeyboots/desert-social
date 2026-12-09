@@ -158,6 +158,10 @@ async function fakeSupabase(page, log) {
       if (f) f.status = 'verified';
       return json(route, 200, session(me.sub, me.email, 'aal2'));
     }
+    if (p === '/verify' && req.method() === 'POST') {
+      if (body.type === 'recovery' && body.token_hash === 'good-reset') return json(route, 200, session(users['boss@example.com'], 'boss@example.com', 'aal1'));
+      return json(route, 403, { code: 'otp_expired', error_code: 'otp_expired', msg: 'Email link is invalid or has expired' });
+    }
     if (p === '/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     log.push(`unhandled auth call ${req.method()} ${p}`);
     return json(route, 404, { msg: 'not handled by the test' });
@@ -380,6 +384,23 @@ async function signIn(page, email, { firstTime = true } = {}) {
     await page.goto(`${BASE}/preferences/?t=${t.slice(0, -2)}xx`);
     await page.waitForFunction(() => document.querySelector('[data-prefs-status]')?.textContent?.includes('doesn’t work'));
     check(true, 'preferences: a damaged link is refused');
+
+    // Password reset, from the link in the email (on the club's own domain).
+    await page.goto(`${BASE}/admin/reset/?token_hash=good-reset&type=recovery`);
+    await page.locator('[data-form=code]').waitFor({ state: 'visible' });
+    check(!page.url().includes('token_hash'), 'reset: the link’s token leaves the address bar');
+    await page.fill('[data-form=code] input[name=code]', CODE);
+    await page.click('[data-form=code] button[type=submit]');
+    await page.locator('[data-form=password]').waitFor({ state: 'visible' });
+    check(true, 'reset: someone with an authenticator enters its code first');
+    await page.fill('[data-form=password] input[name=password]', 'a brand new long password');
+    await page.fill('[data-form=password] input[name=again]', 'a brand new long password');
+    await page.click('[data-form=password] button[type=submit]');
+    await page.waitForURL(`${BASE}/admin/`);
+    check(true, 'reset: the new password is saved and the admin opens');
+    await page.goto(`${BASE}/admin/reset/?token_hash=used-already&type=recovery`);
+    await page.locator('[data-reset-expired]').waitFor({ state: 'visible' });
+    check(true, 'reset: a used or expired link says so, even when someone is already signed in');
 
     check(errors.length === 0, `no script errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
     check(log.length === 0, `no unexpected auth calls${log.length ? ': ' + log.join(' | ') : ''}`);

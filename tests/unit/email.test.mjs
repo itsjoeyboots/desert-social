@@ -262,7 +262,11 @@ test('password reset: a signed request sends one email with the right link', asy
   assert.equal(sent.length, 1);
   const [m, id] = sent[0];
   assert.deepEqual([m.from, m.to, m.reply_to, id], ['Desert Social Club <info@desertsocialaz.com>', ['owner@example.com'], 'info@desertsocialaz.com', 'auth-msg_a1']);
-  assert.ok(m.text.includes('https://ref.supabase.co/auth/v1/verify?token=pkce_abc%2B%2F%3D&type=recovery&redirect_to=https%3A%2F%2Fdesertsocialaz.com%2Fadmin%2Freset%2F'), m.text);
+  assert.ok(m.text.includes('https://desertsocialaz.com/admin/reset/?token_hash=pkce_abc%2B%2F%3D&type=recovery'), m.text);
+  assert.ok(!/supabase\.co/.test(m.text + m.html), 'every link is on the club’s domain');
+  const magic = await hookCall(h, { user: { email: 'owner@example.com' }, email_data: { email_action_type: 'magiclink', token_hash: 'mh', redirect_to: 'https://desertsocialaz.com/admin/' } }, { id: 'msg_a2' });
+  assert.equal(magic.status, 200);
+  assert.ok(sent[1][0].text.includes('https://ref.supabase.co/auth/v1/verify?token=mh&type=magiclink&redirect_to=https%3A%2F%2Fdesertsocialaz.com%2Fadmin%2F'), 'other links go through Supabase');
 });
 
 test('the hook refuses forged, stale and unsupported requests, and reports a failed send', async () => {
