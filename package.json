@@ -13,7 +13,8 @@
     "test:e2e:admin": "node tests/e2e/admin.cjs",
     "test:e2e:forms": "node tests/e2e/forms-db.cjs",
     "test:e2e:a11y": "node tests/e2e/a11y.cjs && A11Y=1 node tests/e2e/admin.cjs",
-    "test:e2e:track": "node tests/e2e/track.cjs"
+    "test:e2e:track": "node tests/e2e/track.cjs",
+    "test:lighthouse": "bash tests/lighthouse.sh"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",

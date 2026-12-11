@@ -172,3 +172,46 @@ export const capacityLabel: Record<CapacityStatus, string> = {
 export function capacityOf(e: EventItem): number {
   return e.tiers.reduce((sum, t) => sum + t.capacity, 0);
 }
+
+// Structured data for search engines (schema.org Event). Only what the page
+// itself makes public: nothing at all until the date is set, the venue's name
+// only once it is public, and offers only for tiers with a live payment link.
+export function eventJsonLd(
+  e: EventItem,
+  opts: { url: string; image: string; org: { name: string; url: string }; links: Partial<Record<TicketTier['id'], string | null>> },
+): Record<string, unknown> | null {
+  if (!e.date) return null;
+  // Arizona keeps -07:00 all year. Other zones are given as local time only.
+  const offset = e.timezone === 'America/Phoenix' ? '-07:00' : '';
+  const venuePublic = Boolean(e.venue) && e.venueDisclosure === 'public';
+  const offers = e.tiers
+    .filter((t) => opts.links[t.id])
+    .map((t) => ({
+      '@type': 'Offer',
+      name: t.name,
+      price: t.price.toFixed(2),
+      priceCurrency: 'USD',
+      url: opts.links[t.id],
+      availability:
+        e.capacityStatus === 'full' || e.capacityStatus === 'waitlist' ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+    }));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: e.title,
+    description: e.positioning,
+    startDate: `${e.date}T${e.start}:00${offset}`,
+    endDate: `${e.date}T${e.end}:00${offset}`,
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: {
+      '@type': 'Place',
+      name: venuePublic ? e.venue : e.area,
+      address: { '@type': 'PostalAddress', addressLocality: e.area.split('·')[0].trim(), addressRegion: 'AZ', addressCountry: 'US' },
+    },
+    image: [opts.image],
+    url: opts.url,
+    organizer: { '@type': 'Organization', name: opts.org.name, url: opts.org.url },
+    ...(offers.length ? { offers } : {}),
+  };
+}

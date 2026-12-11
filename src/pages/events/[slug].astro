@@ -11,10 +11,11 @@ import {
   disclosureLabel,
   accessLabel,
   capacityLabel,
+  eventJsonLd,
   type EventItem,
 } from '../../data/events';
 import { payments } from '../../data/payments';
-import { show, showAll, href } from '../../data/site';
+import { show, showAll, href, site } from '../../data/site';
 import { usd } from '../../data/membership';
 
 export function getStaticPaths() {
@@ -27,12 +28,19 @@ const links = payments.livemode || showAll ? payments.tickets : { ga: null, vip:
 // Reserving needs a date and a payment link: until then it's "request access".
 const reservable = Boolean(event.date) && event.tiers.some((t) => links[t.id]);
 const pending = 'Confirmed with the venue before places open.';
+const structured = eventJsonLd(event, {
+  url: new URL(Astro.url.pathname, Astro.site).href,
+  image: new URL(href('/art/og-sunset-social.png'), Astro.site).href,
+  org: { name: site.name, url: site.url },
+  links: reservable ? links : {},
+});
 ---
 
 <Base
   title={event.title}
   description={`${event.title} by Desert Social Club: ${event.positioning} ${whereLine(event)}. Limited capacity; request access for first notice.`}
   image="/art/og-sunset-social.png"
+  jsonLd={structured ? [structured] : []}
 >
   <section class="ev-hero" data-track-event-view={event.slug}>
     <picture class="ev-hero__art" aria-hidden="true">

@@ -11,9 +11,11 @@ interface Props {
   description?: string;
   noindex?: boolean;
   image?: string;
+  /** Extra schema.org blocks for this page, e.g. an Event. */
+  jsonLd?: Record<string, unknown>[];
 }
 
-const { title, description = site.description, noindex = false, image = '/og.png' } = Astro.props;
+const { title, description = site.description, noindex = false, image = '/og.png', jsonLd: extraJsonLd = [] } = Astro.props;
 const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(href(image), Astro.site).href;
@@ -68,6 +70,7 @@ const jsonLd = {
     <meta name="twitter:image" content={ogImage} />
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    {extraJsonLd.map((block) => <script type="application/ld+json" set:html={JSON.stringify(block)} />)}
     <script is:inline>
       document.documentElement.classList.add('js');
     </script>
