@@ -29,7 +29,7 @@ The roles are enforced inside the database, not just by hiding buttons.
 
 | Screen | What it's for |
 |---|---|
-| **Overview** | Counts at a glance: people, waitlist, applications to answer, members, partner leads, new messages, money in, and each upcoming experience's numbers. |
+| **Overview** | Counts at a glance: people, waitlist, applications to answer, members, partner leads, new messages, money in, and each upcoming experience's numbers. **Last 30 days** (owner, admin, CRM manager; after migration 009): page views and the most viewed page, forms started against forms sent, checkouts started against places confirmed, and the top campaign tags. Counted without cookies or visitor ids, so they are a floor, not an exact total. |
 | **People** | Search by name, email, phone or company. Filter by tag, interest, where they came from, or whether they're on the email list. Open someone to see everything: forms, applications, tickets, payments, consent and staff actions. Tick people to add or remove a tag in one go, or create a new tag. |
 | **Applications** | Start review, ask for more information, approve or decline. The reason and notes are for staff only and are never shown to the applicant. **Approve** emails them the membership payment link automatically; **Decline** sends a short, kind note (never your reason). **Write to them yourself** opens your email with a message ready if you want to add something. |
 | **Experiences** | Ticket numbers per tier. The **door list** of paid and invited guests, with a big Check in button for a phone at the door. **Requests**: invite or decline. Inviting emails them the ticket links automatically. |

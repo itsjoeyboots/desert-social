@@ -37,6 +37,8 @@ Migration 008 (email) went live the same evening, the same way, in **test mode**
   - forged hook and delivery calls are refused
 - Still waiting on the owner: the mailing address for club news (OPEN_DECISIONS #15).
 
+Migration 009 (analytics, phase 8) is **not on the live database yet**. It was written and tested locally on 11 December 2026 (`tests/db/analytics.sql`, plus its rollback on its own in `tests/db/run.sh`). DEPLOYMENT.md has the steps. Until it is applied, the site's visit counting gets "not found" and does nothing, and the admin overview leaves out the Last 30 days section.
+
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 
 ## Rules (spec 11.1)
@@ -87,7 +89,7 @@ The live database never had `event_rsvps` or the sponsor `package` column (those
 | `broadcasts` | Club news a team member sent: subject, text, group, how many it went to (tests are marked). |
 | `audit_logs` | Who did what in the admin. Append-only: rows can't be edited, and deletion only happens through the retention purge. |
 | `staff_roles` | owner, admin, crm_manager, event_staff (spec 13.1). A role only counts when the person signed in with a second factor (`app_private.staff_role()`). |
-| `analytics_events` | The spec 18.2 event names with the page and source. Nothing personal. |
+| `analytics_events` | Event name, page path, campaign tag (`source`) and a few known props (experience slug, ticket tier, referring site). Nothing personal: no address, hash, visitor id or contact. Page views, experience views, form starts and checkout starts come from the website through `track_event` (migration 009); submissions and confirmed places are written by database triggers. |
 
 ### The original tables (unchanged)
 `membership_applications`, `partner_inquiries`, `contact_messages`, `event_rsvps`, `form_rate_limits`, and `submit_form()`. The live site still writes to these. Migration 003 copies every row into the tables above, and triggers keep copying new and changed rows until the new site goes live. A copy problem never blocks a live submission.
@@ -168,6 +170,7 @@ The public key can't call any of them. Changes, exports and opened records are w
 | `admin_export` | ✓ | ✓ | | | ✓ with a row count |
 | `admin_audit` | ✓ | ✓ | | | |
 | `admin_staff`, `admin_set_staff` | ✓ | | | | ✓ |
+| `admin_analytics` (migration 009) | ✓ | ✓ | ✓ | | |
 
 **Exports respect consent.**
 - `marketing` contains only people who opted in to email and aren't on the suppression list.

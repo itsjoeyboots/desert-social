@@ -10,7 +10,12 @@ npm run check     # type and template check
 npm run test:unit # signature and CSV tests
 npm run test:db   # all database migrations on a local Postgres (tests/db/run.sh)
 npm run test:e2e:admin  # the team admin in a real browser (after npm run build)
+npm run test:e2e:a11y   # accessibility and keyboard (after PUBLIC_SHOW_ALL=1 npm run build)
+npm run test:e2e:track  # visit counting sends nothing personal (after npm run build)
+npm run test:lighthouse # mobile Lighthouse on the five key pages (needs Chrome)
 ```
+
+The browser tests need Playwright with Chromium (`npx playwright install chromium`). TEST_REPORT.md has the latest results, DEPLOYMENT.md the release steps, CHANGELOG.md what changed.
 
 The team admin (`/admin/`) is described in **ADMIN_GUIDE.md**.
 
@@ -46,6 +51,10 @@ The publishable key in `src/data/site.ts` is meant to be public. It can only cal
 **Email alerts:** each new submission emails info@desertsocialaz.com through [Resend](https://resend.com). Setup is in `supabase/alerts.sql`: store the Resend API key in Supabase Vault as `resend_api_key`, then run the file. If the key is missing or Resend is down, submissions are still saved; only the email is skipped. Alerts come from `onboarding@resend.dev` until desertsocialaz.com is verified in Resend (that needs DNS records added at GoDaddy).
 
 **Email to members and guests** (phase 7, migration 008): confirmations, decisions, tickets, reminders and club news are queued in the database and sent by the `send-email` Edge Function. See DATA_FLOW.md and ADMIN_GUIDE.md ("Email"). Settings live in `app_private.email_settings` (mode `test` until launch, sender, mailing address). Function secrets: `EMAIL_WORKER_SECRET` (also in Vault as `email_worker_secret`), `UNSUBSCRIBE_SECRET`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `AUTH_EMAIL_HOOK_SECRET`. Team sign-in emails (password reset, invitations) go through the `auth-email` function, Supabase Auth's "Send Email" hook, from the same address. Keep open and click tracking off in Resend: the privacy policy says there is none.
+
+## Visit counts (no trackers)
+
+`src/scripts/track.ts` reports page views, experience views, form starts and checkout clicks to `public.track_event` (migration 009). No cookies, nothing stored in the browser, nothing personal; only from desertsocialaz.com, and not at all when the browser sends Global Privacy Control or Do Not Track. Submissions and paid places are counted by the database. The team sees the last 30 days on the admin overview.
 
 ## Payments (Stripe)
 
