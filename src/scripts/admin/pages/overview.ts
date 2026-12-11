@@ -68,4 +68,34 @@ void boot(['owner', 'admin', 'crm_manager', 'event_staff']).then(async () => {
       ),
     );
   }
+
+  // Last 30 days (migration 009). Counts only, nothing about anyone. Skipped
+  // quietly for door staff and before the migration is on the database.
+  if (o.contacts) {
+    const a = await rpc<any>('admin_analytics').catch(() => null);
+    const box = $('[data-analytics]');
+    if (a) {
+      const n = (k: string): number => Number(a.counts?.[k] ?? 0);
+      const pages: { page: string; views: number }[] = a.top_pages ?? [];
+      const sources: { source: string; views: number }[] = a.top_sources ?? [];
+      box.append(
+        h(
+          'div',
+          { class: 'adm-cards' },
+          card('Page views', n('page_viewed'), pages.length ? `Most viewed: ${pages[0].page}` : 'No visits counted yet'),
+          card('Waitlist', `${n('waitlist_submitted')} joined`, `${n('waitlist_started')} started the form`),
+          card('Applications', `${n('membership_application_submitted')} sent`, `${n('membership_application_started')} started the form`),
+          card('Checkouts', `${n('registration_confirmed')} confirmed`, `${n('checkout_started')} went to Stripe · ${n('event_viewed')} experience page views`),
+          card('Messages and requests', n('contact_submitted') + n('access_request_submitted') + n('sponsor_inquiry_submitted'),
+            `${n('contact_submitted')} messages · ${n('access_request_submitted')} access requests · ${n('sponsor_inquiry_submitted')} partner inquiries`),
+        ),
+        sources.length ? h('p', { class: 'adm-muted' }, `Top campaign tags: ${sources.map((s) => `${s.source} (${s.views})`).join(', ')}.`) : '',
+        h('p', { class: 'adm-muted' }, 'Counted without cookies or visitor ids. Visitors whose browser asks not to be tracked aren’t counted, so these are a floor, not an exact total.'),
+      );
+      box.hidden = false;
+    } else {
+      box.remove();
+    }
+  }
+
 });

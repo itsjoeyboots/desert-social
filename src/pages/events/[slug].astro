@@ -34,7 +34,7 @@ const pending = 'Confirmed with the venue before places open.';
   description={`${event.title} by Desert Social Club: ${event.positioning} ${whereLine(event)}. Limited capacity; request access for first notice.`}
   image="/art/og-sunset-social.png"
 >
-  <section class="ev-hero">
+  <section class="ev-hero" data-track-event-view={event.slug}>
     <picture class="ev-hero__art" aria-hidden="true">
       <source srcset={href('/art/sunset-wide.webp')} media="(min-width: 50rem)" type="image/webp" />
       <img src={href('/art/sunset-900.webp')} alt="" width="900" height="1125" fetchpriority="high" />
@@ -81,7 +81,7 @@ const pending = 'Confirmed with the venue before places open.';
                 </ul>
                 <p class="small tier__cap">{tier.capacity} places</p>
                 {reservable && links[tier.id] ? (
-                  <a class="btn" href={links[tier.id]!} rel="noopener">
+                  <a class="btn" href={links[tier.id]!} rel="noopener" data-track-checkout={tier.id} data-track-event={event.slug}>
                     Reserve {tier.id === 'vip' ? 'VIP' : 'your place'}
                   </a>
                 ) : (

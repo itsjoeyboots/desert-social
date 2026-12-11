@@ -379,7 +379,7 @@ begin
     if has_function_privilege('anon', fn.oid, 'execute') then raise exception 'FAIL anon can run %', fn.proname; end if;
     if not has_function_privilege('authenticated', fn.oid, 'execute') then raise exception 'FAIL staff cannot run %', fn.proname; end if;
   end loop;
-  perform test.eq(test.n($q$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\_%'$q$), 26::bigint, '26 admin functions, none open to the public key');
+  perform test.eq(test.n($q$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\_%'$q$), 27::bigint, '27 admin functions, none open to the public key');
   perform test.eq(test.as_anon('select public.admin_me()') like 'permission denied%', true, 'the public key cannot call the admin');
   perform test.eq(test.as_user(nobody, 'aal2', 'public.admin_me()'), 'ERR: not_authorized', 'a signed-in non-staff user is refused');
   perform test.eq(test.as_user(boss, 'aal1', 'public.admin_overview()'), 'ERR: not_authorized', 'the owner without the second step is refused');

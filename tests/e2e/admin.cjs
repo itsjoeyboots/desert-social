@@ -402,6 +402,23 @@ async function signIn(page, email, { firstTime = true } = {}) {
     await page.locator('[data-reset-expired]').waitFor({ state: 'visible' });
     check(true, 'reset: a used or expired link says so, even when someone is already signed in');
 
+    // A11Y=1: accessibility of the signed-in admin pages (phase 8), as the owner.
+    if (process.env.A11Y) {
+      const { axe } = require('./axe.cjs');
+      for (const p of ['/admin/', '/admin/contacts/', '/admin/applications/', '/admin/events/', '/admin/partners/',
+                       '/admin/messages/', '/admin/news/', '/admin/team/', '/admin/audit/']) {
+        for (const width of [320, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`${BASE}${p}`);
+          await page.locator('[data-adm-content]').waitFor({ state: 'visible' });
+          await page.waitForLoadState('networkidle');
+          const problems = await axe(page);
+          check(problems.length === 0, `a11y ${p} at ${width}px${problems.length ? ': ' + problems.join(' | ') : ''}`);
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+
     check(errors.length === 0, `no script errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
     check(log.length === 0, `no unexpected auth calls${log.length ? ': ' + log.join(' | ') : ''}`);
   } catch (e) {

@@ -10,7 +10,10 @@
     "check": "astro check",
     "test:db": "bash tests/db/run.sh",
     "test:unit": "node --test tests/unit/*.test.mjs",
-    "test:e2e:admin": "node tests/e2e/admin.cjs"
+    "test:e2e:admin": "node tests/e2e/admin.cjs",
+    "test:e2e:forms": "node tests/e2e/forms-db.cjs",
+    "test:e2e:a11y": "node tests/e2e/a11y.cjs && A11Y=1 node tests/e2e/admin.cjs",
+    "test:e2e:track": "node tests/e2e/track.cjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",
@@ -20,5 +23,8 @@
     "@supabase/supabase-js": "2.119.2",
     "astro": "^5.1.0",
     "typescript": "^5.7.2"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
   }
 }

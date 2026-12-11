@@ -32,9 +32,9 @@
   --bone: #efeae1;
   --bone-2: #e4ded2;
   --sand: #b4ab9c;
-  --stone: #8a8377;
+  --stone: #8d867a; /* 4.5:1 or better on every dark surface, --char-2 included */
   --copper: #c07a4a;
-  --copper-deep: #9a5a30;
+  --copper-deep: #8f532c; /* 4.5:1 or better on --bone and --bone-2 */
   --danger: #e2826b;
 
   /* Surface roles (dark) */
@@ -74,7 +74,7 @@
   --bg-raised: var(--bone-2);
   --fg: #141413;
   --fg-soft: #4f4a42;
-  --fg-faint: #6f695f;
+  --fg-faint: #665f56; /* 4.5:1 or better on --bone and --bone-2 */
   --rule: rgba(20, 20, 19, 0.16);
   --rule-strong: rgba(20, 20, 19, 0.4);
   --accent: var(--copper-deep);

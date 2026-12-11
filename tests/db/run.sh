@@ -35,6 +35,17 @@ up
 up
 
 q -f tests/db/test.sql 2>&1 | show
+q -f tests/db/analytics.sql 2>&1 | show
+
+echo "── migration 009 on its own: rollback, then apply again"
+kept=$(val "select count(*) from public.analytics_events where name in ('waitlist_submitted','checkout_started','registration_confirmed')")
+quiet -f supabase/rollbacks/20261211120000_analytics.down.sql
+expect "track_event and admin_analytics removed" "$(val "select count(*) from pg_proc where proname in ('track_event','admin_analytics')")" "0"
+expect "counting triggers removed" "$(val "select count(*) from pg_trigger where tgname like 'analytics_on_%'")" "0"
+expect "counts under the core names kept" "$(val "select count(*) from public.analytics_events where name in ('waitlist_submitted','checkout_started','registration_confirmed')")" "$kept"
+expect "core name list back" "$(val "select count(*) from public.analytics_events where name = 'page_viewed'")" "0"
+quiet -f supabase/migrations/20261211120000_analytics.sql
+expect "and back again" "$(val "select count(*) from pg_proc where proname in ('track_event','admin_analytics')")" "2"
 
 echo "── rollback, newest first"
 mid=$(legacy)
