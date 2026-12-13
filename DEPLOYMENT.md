@@ -26,10 +26,10 @@ https://supabase.com/dashboard/project/morrbqpugsjgqrvqijqv/sql/new
 
 If something goes wrong, run the matching file from `supabase/rollbacks/` the same way.
 
-### Migration 009, analytics (waiting)
+### Migration 009, analytics (applied 13 December 2026)
 
 File: `supabase/migrations/20261211120000_analytics.sql`. Rollback: `supabase/rollbacks/20261211120000_analytics.down.sql`.
-It only adds things, and the site works with or without it, so it can go before or after the website.
+It only adds things, and the site works with or without it. Applied on 13 December 2026 with the steps above; the checks below passed (TEST_REPORT.md, "Live checks").
 
 Checks after applying (SQL Editor):
 
@@ -48,8 +48,8 @@ select tgname from pg_trigger where tgname like 'analytics_on_%';
 
 Not started. In this order:
 
-1. Apply migration 009 (above) if it isn't on yet.
-2. Run the browser checks in TEST_REPORT.md ("Still to run") and fix anything they find.
+1. ~~Apply migration 009~~ (done 13 December 2026).
+2. ~~Browser, speed and live checks~~ (done 13 December 2026, TEST_REPORT.md). Re-run `npm run test:e2e:admin` and `node tests/e2e/a11y.cjs` if anything changes before launch.
 3. Answer the launch items in OPEN_DECISIONS.md (refund rules, terms, data retention, mailing address for club news).
 4. Merge `club` into `main` on GitHub. The site rebuilds in 2 to 3 minutes:
    https://github.com/itsjoeyboots/desert-social/compare/main...club

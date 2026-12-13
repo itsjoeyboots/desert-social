@@ -1,6 +1,6 @@
 # Test report
 
-Phase 8 quality checks. Latest run: **11 December 2026**, branch `club`, Node 22, PostgreSQL 16 (local, throwaway databases).
+Phase 8 quality checks. Latest run: **13 December 2026**, branch `club`, Node 22, PostgreSQL 16 (local, throwaway databases), Chromium (Playwright) and Lighthouse 12. The first pass (11 December) had no browser; the browser, speed and live checks below were run on 13 December.
 
 ## Ran and passed
 
@@ -26,18 +26,44 @@ Contrast changes: `--stone` `#8a8377` → `#8d867a` (it was 4.497:1 on the admin
 - They affect the build machine, not visitors. The build only reads this repository.
 - Moving to Astro 6 or 7 is an owner decision (OPEN_DECISIONS.md).
 
-## Still to run (needs a browser, or the live services)
+## Browser checks (13 December 2026)
 
-This environment has no browser and can't reach Supabase or Stripe, so these were written but not run. Each is one command on a computer with Chrome (`npx playwright install chromium` once):
-
-| Check | Command | What it proves |
+| Check | Command | Result |
 |---|---|---|
-| Admin end to end | `npm run build && npm run test:e2e:admin` | The team admin, now including the Last 30 days section |
-| Forms end to end | see the top of `tests/e2e/forms-db.cjs` | Every form saves a record (local database) |
-| Accessibility in a browser | `PUBLIC_SHOW_ALL=1 npm run build && npm run test:e2e:a11y` | No serious or critical problems on public and admin pages at 320 and 1280 px; keyboard pass; no sideways scrolling |
-| Screenshots | `SHOTS=screenshots node tests/e2e/a11y.cjs` | Every page at 320, 390 and 1280 px |
-| Visit counting | `npm run build && npm run test:e2e:track` | Path only, no query string, no form contents, no cookies or storage, nothing with Global Privacy Control |
-| Lighthouse | `npm run test:lighthouse` | Mobile scores on Home, Experiences, event page, Membership, Partners; target 90+ |
-| Live: Payment Links | Open each link in `src/data/payments.ts` and stop at the payment page | It shows the right product and price. Don't pay |
-| Live: Stripe catalog | `stripe/setup.mjs` reads it; compare with `backups/2026-12-08/stripe-catalog.json` | Nothing changed since the backup |
-| Live: admin refuses the public key | `curl -X POST https://morrbqpugsjgqrvqijqv.supabase.co/rest/v1/rpc/admin_me -H "apikey: <publishable key from src/data/site.ts>"` | Permission denied (checked on 8 December; the local tests check it on every run) |
+| Admin end to end | `npm run build && npm run test:e2e:admin` | All passed, including Last 30 days and the password-reset flow |
+| Admin accessibility | `A11Y=1 node tests/e2e/admin.cjs` | All passed after one fix (below) |
+| Forms end to end | `node tests/e2e/forms-db.cjs` (preview build at :4329, local database `dsc_e2e` with every migration) | 5 of 5 forms saved; each was also counted by the 009 triggers |
+| Public accessibility | `PUBLIC_SHOW_ALL=1 npm run build && node tests/e2e/a11y.cjs` | All passed at 320 and 1280 px: no serious or critical problems, keyboard pass, no sideways scrolling, header controls on screen |
+| Visit counting | `npm run build && npm run test:e2e:track` | 11 of 11: path only, no form contents, no cookies or storage, nothing with Global Privacy Control |
+| Screenshots | `SHOTS=dir node tests/e2e/a11y.cjs` | Every page at 320, 390 and 1280 px, looked over |
+
+Fixes from this run:
+
+- **Menu button cut off on small phones.** At 320 to about 400 px the wordmark, the gap and the word "Menu" didn't fit, so the button sat partly off screen (hidden, not scrollable, so the sideways-scroll check missed it). Under 400 px the word "Menu" is now visually hidden (screen readers still hear it) and the gap is smaller; under 360 px the wordmark is slightly smaller. `tests/e2e/a11y.cjs` now also checks every header control is fully on screen at 320 px (it fails on the old header).
+- **Scrollable admin tables weren't reachable by keyboard** (axe `scrollable-region-focusable`, People, News, Activity, Team). Each table box is now a labelled, focusable region.
+- Test harness: axe is injected with `page.evaluate`, because the admin's security policy (correctly) blocks inline scripts.
+
+## Lighthouse, mobile (13 December 2026)
+
+`CHROME_PATH=/opt/pw-browsers/chromium LH_CHROME_FLAGS=--no-sandbox bash tests/lighthouse.sh` (local preview build, Lighthouse's default mobile throttling). Target 90+ in every category: met.
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP | CLS |
+|---|---|---|---|---|---|---|
+| Home | 92 | 100 | 100 | 100 | 3.2 s | 0 |
+| Experiences | 92 | 100 | 100 | 100 | 3.2 s | 0.003 |
+| Sunset Social | 97 | 100 | 100 | 100 | 2.6 s | 0 |
+| Membership | 93 | 100 | 100 | 100 | 3.0 s | 0.002 |
+| Partners | 93 | 100 | 100 | 100 | 3.0 s | 0.002 |
+
+Total blocking time is 0 ms on every page.
+
+## Live checks (13 December 2026)
+
+| Check | How | Result |
+|---|---|---|
+| Payment Links | Opened each link in `src/data/payments.ts` in a browser, stopped at the payment page, entered nothing | GA "Sunset Social: General admission" $39.00; VIP "Sunset Social: VIP Sunset Experience" $79.00; "Desert Social Founding Membership" $199.00 per year. Same links, names and prices as `backups/2026-12-08/stripe-catalog.json`. The member portal link opens on billing.stripe.com |
+| Admin refuses the public key | Called all 26 live `admin_*` functions (and `admin_analytics` after 009) with the publishable key | Every one: 401, permission denied |
+| Forms save on the live database | One "Stay in the Loop" test through `submit_form_v2` with the publishable key | Saved: contact, submission, consent, Waitlist tag; welcome email held ("not live yet"); counted by the trigger. All test rows deleted afterwards; counts match the backup |
+| Migration 009 | Private backup, dry run (rolled back), apply, DEPLOYMENT.md checks, one live `track_event` | Applied. `track_event` kept the path only and dropped an unknown property; a bad name got `bad_request`; the test row was deleted |
+
+Not checked: a full Stripe catalog read (needs a Stripe key; the old one was rolled on purpose). The checkout pages show the right products and prices.

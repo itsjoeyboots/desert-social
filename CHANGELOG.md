@@ -4,19 +4,28 @@ The Desert Social Club rebuild, on branch `club`. `main` (the live site) is unch
 
 ## Progress (read this first when picking the work back up)
 
-Updated **11 December 2026**.
+Updated **13 December 2026**.
 
 | Phase | State |
 |---|---|
 | 0 to 7 | Done, live on the database (migrations 001 to 008). Email in test mode. |
-| 8.1 Analytics without trackers | **Done in code**, tested locally, pushed. Migration 009 is **not on the live database yet** (DEPLOYMENT.md). |
-| 8.2 Accessibility | **Done in code**: axe-core dev dependency, `tests/e2e/a11y.cjs`, `A11Y=1` admin checks, contrast fixes. Offline scan clean. **Browser run still to do** (TEST_REPORT.md). |
-| 8.3 Speed and search | **Done in code**: Event structured data, per-page descriptions checked, sitemap and noindex rules, `tests/lighthouse.sh`. **Lighthouse run still to do.** |
-| 8.4 Security and payments | **Done where possible**: rollbacks 9 of 9, secrets scan clean, npm audit reviewed (no fix inside Astro 5), admin refusal tested locally. **Live checks (Payment Links, Stripe catalog, live admin refusal) still to do.** |
-| 8.5 Handoff docs | **Done**: this file, DEPLOYMENT.md, TEST_REPORT.md, .env.example, OPEN_DECISIONS.md. |
+| 8.1 Analytics without trackers | **Done.** Migration 009 is **on the live database** (13 Dec: backup, dry run, apply, live checks). The site starts counting at launch. |
+| 8.2 Accessibility | **Done.** Browser run on 13 Dec: public pages at 320 and 1280 px, keyboard pass, signed-in admin pages. Two fixes (menu button on small phones, keyboard access to admin tables). |
+| 8.3 Speed and search | **Done.** Lighthouse (mobile) on 13 Dec: performance 92 to 97, accessibility, best practices and SEO 100 on all five pages. |
+| 8.4 Security and payments | **Done.** Live on 13 Dec: the three Payment Links show the right product and price (nothing paid); all admin functions refuse the public key; a live form test saved and was deleted. Astro 5 vs 6 is the owner's call (OPEN_DECISIONS #21). |
+| 8.5 Handoff docs | **Done**, updated 13 Dec with the results. |
 | 8.6 Launch | Not started. Only on the owner's "go". |
 
-Nothing from phases 0 to 7 was changed or redone in phase 8, apart from: the `26 admin functions` count in `tests/db/test.sql` is now 27 (the new `admin_analytics`), and three colours in `global.css` were darkened slightly for contrast.
+Nothing from phases 0 to 7 was changed or redone in phase 8, apart from: the `26 admin functions` count in `tests/db/test.sql` is now 27 (the new `admin_analytics`), three colours in `global.css` were darkened slightly for contrast, and (13 December) the header's layout on small phones and four admin table boxes were fixed for accessibility.
+
+## 2026-12-13 · Phase 8: browser, speed and live checks
+
+- **Ran what the 11 December pass couldn't** (it had no browser and no access to the live services): admin, forms, accessibility and visit-counting tests in Chromium, screenshots at 320, 390 and 1280 px, and Lighthouse on five pages. Results are in TEST_REPORT.md.
+- **Fixed:** the menu button was partly off screen on phones narrower than about 400 px (`Header.astro`), with a new test for it; scrollable admin tables are now reachable by keyboard (People, News, Activity, Team).
+- **Test tools:** axe injection works under the admin's security policy; `tests/lighthouse.sh` takes `CHROME_PATH`, `LH_CHROME_FLAGS` and any report folder.
+- **Live database:** migration 009 applied after a private backup and a dry run. A live `track_event` call and a live waitlist test passed, then their rows were deleted.
+- **Live checks:** the Payment Links show the right product and price (nothing paid), and every admin function refuses the public key.
+- Nothing from earlier phases was redone. `main` is unchanged.
 
 ## 2026-12-11 · Phase 8: quality
 

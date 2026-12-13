@@ -37,7 +37,7 @@ Migration 008 (email) went live the same evening, the same way, in **test mode**
   - forged hook and delivery calls are refused
 - Still waiting on the owner: the mailing address for club news (OPEN_DECISIONS #15).
 
-Migration 009 (analytics, phase 8) is **not on the live database yet**. It was written and tested locally on 11 December 2026 (`tests/db/analytics.sql`, plus its rollback on its own in `tests/db/run.sh`). DEPLOYMENT.md has the steps. Until it is applied, the site's visit counting gets "not found" and does nothing, and the admin overview leaves out the Last 30 days section.
+Migration 009 (analytics, phase 8) went on the live database on **13 December 2026**: private row backup, dry run (rolled back), then applied. Checks: `track_event` and `admin_analytics` exist; the public key may call `track_event` but not `admin_analytics`; both counting triggers are on. A live `track_event` call kept only the path (query string cut) and dropped an unknown property; a live waitlist test was counted by the trigger. Both test rows were then deleted. The site only starts counting once the rebuild launches (`main` doesn't load `track.ts`).
 
 The live database never had `event_rsvps` or the sponsor `package` column (those belonged to the unpublished v2 schema). Migration 003 works with or without them, and `tests/db/run.sh` tests both shapes.
 

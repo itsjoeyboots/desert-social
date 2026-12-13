@@ -231,6 +231,30 @@ const isCurrent = (path: string) => here === path || here.startsWith(path);
       display: inline-flex;
     }
   }
+  /* Small phones: the wordmark and the word "Menu" don't both fit. The word
+     stays for screen readers (it is the button's name); the icon shows. */
+  @media (max-width: 25rem) {
+    .site-header__bar {
+      gap: 1rem;
+    }
+    .menu-toggle {
+      min-width: 2.75rem;
+      justify-content: flex-end;
+    }
+    .menu-toggle__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 22.5rem) {
+    .site-header__brand :global(.wordmark) {
+      font-size: 0.66rem;
+    }
+  }
   @media (min-width: 64.01rem) {
     .mobile-menu {
       display: none !important;

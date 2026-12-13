@@ -2,7 +2,7 @@
 
 Things the owner has to decide or supply. Until each is answered, the site says
 so plainly (a "Confirmed with the venue before places open" line, or a draft
-callout on a policy page) and never guesses. Updated: 2026-12-11.
+callout on a policy page) and never guesses. Updated: 2026-12-13.
 
 Phase 8 progress is in CHANGELOG.md (top). How to deploy: DEPLOYMENT.md. Test results: TEST_REPORT.md.
 
@@ -12,14 +12,13 @@ Phase 8 progress is in CHANGELOG.md (top). How to deploy: DEPLOYMENT.md. Test re
 |---|---|---|---|
 | 15 | **Mailing address for club news.** The law requires a postal address at the bottom of marketing email. A P.O. box is fine. | Club news footer | Sending club news (confirmations don't need it) |
 
-## Phase 8: waiting on the owner (added 2026-12-11)
+## Phase 8: waiting on the owner
 
 | # | What | How |
 |---|---|---|
-| 18 | **Put migration 009 (visit counts) on the live database.** Until then the site's counting calls fail quietly (no effect on visitors) and the admin hides the Last 30 days section. | DEPLOYMENT.md, "Migration 009": backup, dry run, apply, in the SQL Editor |
-| 19 | **Run the browser checks** (admin, forms, accessibility, visit counting, screenshots, Lighthouse). This build environment has no browser. | TEST_REPORT.md, "Still to run": one command each on a computer with Chrome |
-| 20 | **Live Stripe check.** Open each Payment Link and stop at the payment page (right product and price, don't pay); compare the catalog with `backups/2026-12-08/stripe-catalog.json`. Needs the Stripe dashboard or a key, which this build doesn't have. | Stripe dashboard → Payment Links |
-| 21 | **Astro 5 or a newer Astro.** `npm audit` lists 8 advisories that only Astro 6 or 7 fixes. They mostly don't apply to a static site like this one (TEST_REPORT.md, "npm audit"). The plan says stay on 5; say if you'd rather upgrade after launch. | Decision only |
+| 21 | **Astro 5 or a newer Astro.** `npm audit` lists 8 advisories that only Astro 6 or 7 fixes. They need features this static site doesn't use (TEST_REPORT.md, "npm audit"). **Recommendation:** launch on Astro 5.18.2 (the newest 5.x), then upgrade to Astro 6 as its own task after launch, with the full test run. Say if you'd rather upgrade first. | Decision only |
+
+#18 to #20 were done on 13 December 2026 (see Resolved).
 
 ## Needs the owner (copy and policy)
 
@@ -50,7 +49,10 @@ Phase 8 progress is in CHANGELOG.md (top). How to deploy: DEPLOYMENT.md. Test re
 
 - Your team login: created by you, made the owner on 8 December 2026. First sign-in at `desertsocialaz.com/admin/sign-in/` after launch, with an authenticator app.
 
-- Supabase access: token provided on 8 December 2026. Migrations 001–008 are live; 009 waits (#18).
+- Supabase access: token provided on 8 December 2026. Migrations 001–009 are live (009 on 13 December).
+- #18 Migration 009 on the live database: done 13 December 2026 (backup, dry run, apply, checks; DATA_MODEL.md).
+- #19 Browser checks and Lighthouse: done 13 December 2026. Two fixes: the menu button was cut off on phones narrower than about 400 px, and scrollable admin tables couldn't be reached by keyboard (TEST_REPORT.md).
+- #20 Live Stripe check: done 13 December 2026. All three Payment Links open Stripe checkout with the right product and price (nothing paid). The three link addresses in `src/data/payments.ts` are the ones in the 8 December backup, and each checkout shows the backed-up product name and price. A full catalog read needs a Stripe key; it isn't needed for launch.
 - Stripe key: provided, used for the webhook setup, then rolled by the owner. A new one goes through the secure form if it's ever needed again.
 
 ## Questions about the spec

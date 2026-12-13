@@ -77,6 +77,13 @@ function check(ok, text) {
         if (width === 320) {
           const wide = await page.evaluate(() => document.documentElement.scrollWidth);
           check(wide <= 320, `${p} at 320px: no sideways scrolling (${wide}px)`);
+          // Clipped overflow doesn't scroll, so also check the header's controls are fully on screen.
+          const off = await page.evaluate(() =>
+            [...document.querySelectorAll('header a, header button')]
+              .filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+              .map((el) => el.textContent.trim() || el.className),
+          );
+          check(off.length === 0, `${p} at 320px: header controls fully on screen${off.length ? ': ' + off.join(', ') : ''}`);
         }
       }
       if (process.env.SHOTS) {
