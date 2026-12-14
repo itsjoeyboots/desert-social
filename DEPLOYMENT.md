@@ -50,7 +50,7 @@ Not started. In this order:
 
 1. ~~Apply migration 009~~ (done 13 December 2026).
 2. ~~Browser, speed and live checks~~ (done 13 December 2026, TEST_REPORT.md). Re-run `npm run test:e2e:admin` and `node tests/e2e/a11y.cjs` if anything changes before launch.
-3. Answer the launch items in OPEN_DECISIONS.md (refund rules, terms, data retention, mailing address for club news).
+3. ~~Refund rules, terms and data retention~~ (approved 14 December 2026). The mailing address (OPEN_DECISIONS #15) is only needed before the first club news email, not for launch.
 4. Merge `club` into `main` on GitHub. The site rebuilds in 2 to 3 minutes:
    https://github.com/itsjoeyboots/desert-social/compare/main...club
 5. Check the live site: home, membership, partners, contact and a test form (then archive the test contact in the admin).

@@ -102,7 +102,7 @@ Spec build step 4. Every page and section of the recovery point (`backup-2026-12
 | Thanks | **Keep**, renamed | Display only; confirmations come from the webhook (phase 5) |
 | 404 | **Keep**, renamed | |
 | `/standards/` | **New** | Values and the conduct line (1.5, 1.6) |
-| `/terms/`, `/refunds/` | **New, draft** | Needs owner sign-off before launch |
+| `/terms/`, `/refunds/` | **New, approved** | Signed off by the owner on 14 December 2026 |
 | `/accessibility/` | **New** | What we test and how to tell us about a barrier |
 | `/preferences/` | **New** | Email preferences and unsubscribe. Interim version until the token-based page in phase 7. |
 | `/sign-in/` | **New** | Members: link to the Stripe billing portal. Team: admin sign-in (phase 6). |

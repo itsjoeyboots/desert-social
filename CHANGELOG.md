@@ -4,7 +4,7 @@ The Desert Social Club rebuild, on branch `club`. `main` (the live site) is unch
 
 ## Progress (read this first when picking the work back up)
 
-Updated **13 December 2026**.
+Updated **14 December 2026**.
 
 | Phase | State |
 |---|---|
@@ -12,11 +12,19 @@ Updated **13 December 2026**.
 | 8.1 Analytics without trackers | **Done.** Migration 009 is **on the live database** (13 Dec: backup, dry run, apply, live checks). The site starts counting at launch. |
 | 8.2 Accessibility | **Done.** Browser run on 13 Dec: public pages at 320 and 1280 px, keyboard pass, signed-in admin pages. Two fixes (menu button on small phones, keyboard access to admin tables). |
 | 8.3 Speed and search | **Done.** Lighthouse (mobile) on 13 Dec: performance 92 to 97, accessibility, best practices and SEO 100 on all five pages. |
-| 8.4 Security and payments | **Done.** Live on 13 Dec: the three Payment Links show the right product and price (nothing paid); all admin functions refuse the public key; a live form test saved and was deleted. Astro 5 vs 6 is the owner's call (OPEN_DECISIONS #21). |
+| 8.4 Security and payments | **Done.** Live on 13 Dec: the three Payment Links show the right product and price (nothing paid); all admin functions refuse the public key; a live form test saved and was deleted. Staying on Astro 5 (owner, 14 Dec). |
 | 8.5 Handoff docs | **Done**, updated 13 Dec with the results. |
-| 8.6 Launch | Not started. Only on the owner's "go". |
+| Owner sign-offs | **Done 14 Dec:** refunds, terms and data retention approved (draft notes removed); staying on Astro 5. |
+| 8.6 Launch | Not started. Ready; waits only on the owner's "go". The mailing address is needed before the first club news email, not for launch. |
 
 Nothing from phases 0 to 7 was changed or redone in phase 8, apart from: the `26 admin functions` count in `tests/db/test.sql` is now 27 (the new `admin_analytics`), three colours in `global.css` were darkened slightly for contrast, and (13 December) the header's layout on small phones and four admin table boxes were fixed for accessibility.
+
+## 2026-12-14 · Owner sign-offs
+
+- The owner approved the refund rules, the terms and the data-keeping periods as written. The "Draft" notes are gone from `/refunds/`, `/terms/` and `/privacy/`; refunds and terms now say "Updated December 2026".
+- Staying on Astro 5 (5.18.2) for launch; an Astro 6 upgrade is listed for after launch (OPEN_DECISIONS #23).
+- ADMIN_GUIDE.md: how long we keep data, and the yearly cleanup (first due December 2027, OPEN_DECISIONS #22).
+- DEPLOYMENT.md and OPEN_DECISIONS.md updated. Nothing else changed.
 
 ## 2026-12-13 · Phase 8: browser, speed and live checks
 

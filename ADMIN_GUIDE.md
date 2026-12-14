@@ -80,6 +80,12 @@ Each person's page under **People** lists every email in their timeline, with it
 
 **Club news** needs the club's mailing address in the footer (the law requires it; a P.O. box is fine). Until the site launches, email is in test mode: only the team receives anything. Resend's free plan sends 100 emails a day, so a big group goes out over a few days.
 
+## How long we keep data
+
+The privacy page (`/privacy/`, "How long we keep it") sets the periods, approved on 14 December 2026: inactive sign-ups two years, declined applications twelve months, partner inquiries that went nowhere two years, payment and refund records seven years, team changes and the email log two years. Unsubscribed and bounced addresses stay on the do-not-email list.
+
+The admin has no delete button, so the yearly cleanup is done by a developer (OPEN_DECISIONS #22). The first one is due in December 2027. Anyone who asks to be deleted sooner: forward the email to the developer, and reply within 30 days.
+
 ## When something goes wrong
 
 **"That code didn't work."** Use the newest code in the app. Check the phone's clock is set automatically. If you switched between Wi-Fi and mobile data mid-sign-in, start again: the code request and the code must come from the same connection.

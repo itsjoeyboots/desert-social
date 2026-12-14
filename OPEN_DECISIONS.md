@@ -2,7 +2,7 @@
 
 Things the owner has to decide or supply. Until each is answered, the site says
 so plainly (a "Confirmed with the venue before places open" line, or a draft
-callout on a policy page) and never guesses. Updated: 2026-12-13.
+callout on a policy page) and never guesses. Updated: 2026-12-14.
 
 Phase 8 progress is in CHANGELOG.md (top). How to deploy: DEPLOYMENT.md. Test results: TEST_REPORT.md.
 
@@ -12,21 +12,17 @@ Phase 8 progress is in CHANGELOG.md (top). How to deploy: DEPLOYMENT.md. Test re
 |---|---|---|---|
 | 15 | **Mailing address for club news.** The law requires a postal address at the bottom of marketing email. A P.O. box is fine. | Club news footer | Sending club news (confirmations don't need it) |
 
-## Phase 8: waiting on the owner
+## After launch
 
-| # | What | How |
+| # | What | When |
 |---|---|---|
-| 21 | **Astro 5 or a newer Astro.** `npm audit` lists 8 advisories that only Astro 6 or 7 fixes. They need features this static site doesn't use (TEST_REPORT.md, "npm audit"). **Recommendation:** launch on Astro 5.18.2 (the newest 5.x), then upgrade to Astro 6 as its own task after launch, with the full test run. Say if you'd rather upgrade first. | Decision only |
-
-#18 to #20 were done on 13 December 2026 (see Resolved).
+| 22 | **Yearly data cleanup**, to keep the periods in the privacy policy. The admin has no delete button and the team-changes log can't be edited, so it's done by a developer in the SQL Editor, or by a small scheduled job built before then. | First due December 2027 (the earliest anything reaches its period: declined applications after 12 months) |
+| 23 | **Upgrade to Astro 6**, as its own task with the full test run (TEST_REPORT.md, "npm audit"). | When convenient after launch |
 
 ## Needs the owner (copy and policy)
 
 | # | Decision or input | Where it shows up |
 |---|---|---|
-| 5 | **Refund rules.** Proposed: ticket refunds up to 7 days before, free transfers, membership refund within 14 days of joining, renewal refund within 7 days. Sign off or change. | `/refunds/` (draft callout) |
-| 6 | **Terms.** Review the draft. | `/terms/` (draft callout) |
-| 7 | **How long we keep data.** Proposed retention periods in the privacy policy. | `/privacy/` (draft callout) |
 | 8 | **Application response time.** How quickly applications are answered, if you want to promise one. | `/membership/` "How it works" |
 | 9 | **"The waitlist hears first."** Confirm it's a commitment you'll keep. | Home and Experiences |
 | 10 | **Founder story.** Only the facts you give us. | `/about/` |
@@ -50,6 +46,10 @@ Phase 8 progress is in CHANGELOG.md (top). How to deploy: DEPLOYMENT.md. Test re
 - Your team login: created by you, made the owner on 8 December 2026. First sign-in at `desertsocialaz.com/admin/sign-in/` after launch, with an authenticator app.
 
 - Supabase access: token provided on 8 December 2026. Migrations 001–009 are live (009 on 13 December).
+- #5 Refund rules: approved by the owner on 14 December 2026, as written on `/refunds/` (ticket refunds up to 7 days before, free transfers, membership refund within 14 days, renewal refund within 7 days). Draft note removed.
+- #6 Terms: approved by the owner on 14 December 2026, as written on `/terms/`. Draft note removed.
+- #7 How long we keep data: approved by the owner on 14 December 2026, as written on `/privacy/`. Draft note removed. Yearly cleanup: #22.
+- #21 Astro: the owner chose to stay on Astro 5 (5.18.2) for launch, 14 December 2026. Upgrade later: #23.
 - #18 Migration 009 on the live database: done 13 December 2026 (backup, dry run, apply, checks; DATA_MODEL.md).
 - #19 Browser checks and Lighthouse: done 13 December 2026. Two fixes: the menu button was cut off on phones narrower than about 400 px, and scrollable admin tables couldn't be reached by keyboard (TEST_REPORT.md).
 - #20 Live Stripe check: done 13 December 2026. All three Payment Links open Stripe checkout with the right product and price (nothing paid). The three link addresses in `src/data/payments.ts` are the ones in the 8 December backup, and each checkout shows the backed-up product name and price. A full catalog read needs a Stripe key; it isn't needed for launch.
